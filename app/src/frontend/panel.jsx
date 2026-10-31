@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Box, Button, ButtonGroup, DynamicTable, EmptyState, Heading, Image, Inline, Label, LineChart, Link, Lozenge,
+  Box, Button, ButtonGroup, Code, DynamicTable, EmptyState, Heading, Image, Inline, Label, LineChart, Link, Lozenge,
   Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle, ModalTransition, SectionMessage, Select, Spinner,
   Stack, Strong, Text, TextArea, xcss,
 } from '@forge/react';
@@ -14,13 +14,39 @@ const REVIEW_TEXT = {
   pending: 'waiting for review', confirmed: 'human: confirmed', corrected: 'human: corrected', rejected: 'human: rejected',
 };
 
+// Requirement check results → lozenge colours and text.
+const CHECK_APPEARANCE = { pass: 'success', fail: 'removed', unknown: 'default', sim: 'new', not_run: 'default' };
+const CHECK_TEXT = { pass: 'pass', fail: 'fail', unknown: 'no data', sim: 'simulation only', not_run: 'not run' };
+const CheckLozenge = ({ status, prefix }) => (
+  <Lozenge appearance={CHECK_APPEARANCE[status] || 'default'}>{`${prefix ? `${prefix}: ` : ''}${CHECK_TEXT[status] || status}`}</Lozenge>
+);
+
 const frameBox = xcss({ width: '170px' });
+const clipBox = xcss({ width: '320px' });
 
 /** Speed (mph) over the window, plus the brake as a 0/5 step so both share one axis. */
-const chartData = (rows) =>
+const speedData = (rows) =>
   rows.flatMap((r) => [
     { t: r.t_s, value: r.mph, series: 'Speed (mph)' },
     { t: r.t_s, value: r.brake ? 5 : 0, series: 'Brake (on = 5)' },
+  ]);
+
+// The blinker drawn as a step on the steering chart, on the same side as the steering sign.
+const BLINKER_LEVEL = 100;
+
+/**
+ * Steering wheel angle (degrees) over the window. GM's sign convention: positive = turning left,
+ * negative = turning right (checked on c12, a real right turn that reads about -417 deg).
+ * The blinker is a +100 (left) / -100 (right) step so you can see whether it came on before the wheel moved.
+ */
+const steeringData = (rows) =>
+  rows.flatMap((r) => [
+    { t: r.t_s, value: r.steer_deg ?? 0, series: 'Steering (deg, + left / - right)' },
+    {
+      t: r.t_s,
+      value: r.blinker === 'left' ? BLINKER_LEVEL : r.blinker === 'right' ? -BLINKER_LEVEL : 0,
+      series: 'Blinker (left = +100, right = -100)',
+    },
   ]);
 
 const claimsTable = (claims) => ({
@@ -186,6 +212,32 @@ const EventView = ({ data, reload }) => {
       <Text>{e.reason}</Text>
       <Text><Strong>Why the rules flagged it: </Strong>{e.candidate?.rule}</Text>
 
+      <RequirementsTested prop={prop} requirements={data.requirements || []} />
+
+      {e.clip && (
+        <Stack space="space.050">
+          <Heading size="xsmall">{`Clip ${e.clip.t0.toFixed(1)}–${e.clip.t1.toFixed(1)} s`}</Heading>
+          <Inline space="space.200" alignBlock="start" shouldWrap>
+            {e.clip.preview && (
+              <Box xcss={clipBox}>
+                <Image src={e.clip.preview} alt={`Clip of ${e.id}, looping`} />
+              </Box>
+            )}
+            <Stack space="space.050">
+              <Text size="small">
+                Loops automatically. Burned in: time, speed, steering (L/R), brake and blinker. A red border
+                marks the frames inside the event.
+              </Text>
+              {e.clip.attachment && (
+                <Link href={`/secure/attachment/${e.clip.attachment.id}/${encodeURIComponent(e.clip.attachment.filename)}`} openNewTab>
+                  Open the full-quality video (15 fps: pause, scrub, full screen)
+                </Link>
+              )}
+            </Stack>
+          </Inline>
+        </Stack>
+      )}
+
       <Heading size="xsmall">Key frames</Heading>
       {e.frames.length ? (
         <Inline space="space.100" shouldWrap>
@@ -198,7 +250,9 @@ const EventView = ({ data, reload }) => {
         </Inline>
       ) : <Text>The agent cited no frames for this event.</Text>}
 
-      <LineChart title="CAN around the event (±5 s)" data={chartData(e.can_window)}
+      <LineChart title="Speed and brake around the event (±5 s)" data={speedData(e.can_window)}
+        xAccessor="t" yAccessor="value" colorAccessor="series" />
+      <LineChart title="Steering wheel and blinker around the event (±5 s)" data={steeringData(e.can_window)}
         xAccessor="t" yAccessor="value" colorAccessor="series" />
 
       <Heading size="xsmall">Claims, each checked against the data by the validator</Heading>
@@ -223,6 +277,99 @@ const EventView = ({ data, reload }) => {
         </SectionMessage>
       )}
       <Text size="small">{`Drive ${prop.session} · privacy copy (faces and plates blurred, no GPS, no VIN)`}</Text>
+    </Stack>
+  );
+};
+
+/**
+ * The requirements this event tests. An event only counts as a test once a human has confirmed or corrected
+ * it; its (human) type decides which requirements apply. Each criterion is checked on the recorded drive.
+ */
+const RequirementsTested = ({ prop, requirements }) => {
+  if (!prop.label) {
+    return <Text size="small">Requirements: linked once a human confirms or corrects this event.</Text>;
+  }
+  if (!requirements.length) return <Text size="small">Requirements: none apply to this event type.</Text>;
+  return (
+    <Stack space="space.100">
+      <Heading size="xsmall">Requirements this event tests (checked on the recorded drive)</Heading>
+      {requirements.map((r) => (
+        <Stack key={r.reqId} space="space.050">
+          <Inline space="space.100" alignBlock="center" shouldWrap>
+            {r.issueKey
+              ? <Link href={`/browse/${r.issueKey}`}>{`${r.issueKey} · ${r.reqId} · ${r.title}`}</Link>
+              : <Text>{`${r.reqId} · ${r.title} (no requirement issue yet)`}</Text>}
+            <CheckLozenge status={r.status} prefix="real drive" />
+          </Inline>
+          {r.results.map((c) => (
+            <Inline key={c.criterionId} space="space.100" alignBlock="center" shouldWrap>
+              <CheckLozenge status={c.status} />
+              <Text size="small">{`${c.text}: ${c.detail}${c.canRow ? ` (CAN row ${c.canRow})` : ''}`}</Text>
+            </Inline>
+          ))}
+        </Stack>
+      ))}
+    </Stack>
+  );
+};
+
+/** Panel on a requirement issue: the acceptance criteria and the verification matrix. */
+const RequirementView = ({ data }) => {
+  const criteriaTable = {
+    head: { cells: ['Criterion', 'Threshold', 'Checked on'].map((c) => ({ key: c, content: c })) },
+    rows: data.criteria.map((c) => ({
+      key: c.id,
+      cells: [
+        { key: 'c', content: c.text },
+        { key: 't', content: <Code>{`${c.metric} ${c.threshold}`}</Code> },
+        { key: 'w', content: c.where.map((w) => (w === 'real' ? 'real drive' : 'simulation')).join(', ') },
+      ],
+    })),
+  };
+  const matrix = {
+    head: {
+      cells: ['Event', 't (s)', 'Real drive', 'Evidence', 'Simulation'].map((c) => ({
+        key: c, content: c, isSortable: c === 't (s)' || c === 'Real drive',
+      })),
+    },
+    rows: data.rows.map((r) => ({
+      key: r.key,
+      cells: [
+        { key: 'e', content: <Link href={`/browse/${r.key}`}>{`${r.key} · ${r.summary}`}</Link> },
+        { key: 't', content: Number(r.tStart).toFixed(1), sortValue: r.tStart },
+        { key: 'r', content: <CheckLozenge status={r.status} />, sortValue: r.status },
+        {
+          key: 'd',
+          content: r.results.filter((c) => c.status !== 'sim').map((c) => c.detail).join('; ') || '—',
+        },
+        { key: 's', content: <CheckLozenge status="not_run" /> },
+      ],
+    })),
+  };
+  return (
+    <Stack space="space.200">
+      <Inline space="space.100" alignBlock="center" shouldWrap>
+        <Heading size="small">{`${data.reqId} · ${data.title}`}</Heading>
+        <CheckLozenge status="pass" prefix={`real drive ${data.counts.pass || 0}`} />
+        <CheckLozenge status="fail" prefix={`real drive ${data.counts.fail || 0}`} />
+        <CheckLozenge status="not_run" prefix="simulation" />
+      </Inline>
+      <Text>{data.text}</Text>
+      <Heading size="xsmall">Acceptance criteria</Heading>
+      <DynamicTable {...criteriaTable} />
+      <Heading size="xsmall">Verification matrix</Heading>
+      <Text size="small">
+        {`Every drive event a human confirmed or corrected as "${data.appliesTo.type}" tests this requirement. ` +
+          'Real-drive results show what the driver did in the recorded scenario (the baseline); the controller ' +
+          'is verified in closed-loop simulation.'}
+      </Text>
+      {data.rows.length
+        ? <DynamicTable {...matrix} rowsPerPage={20} />
+        : (
+          <EmptyState header="No reviewed events yet"
+            description={`Confirm or correct "${data.appliesTo.type}" events in the review queue; they are linked here automatically.`} />
+        )}
+      <Text size="small">{data.simulation.note}</Text>
     </Stack>
   );
 };
@@ -266,6 +413,7 @@ const App = () => {
     );
   }
   if (data.kind === 'drive') return <DriveView data={data} />;
+  if (data.kind === 'requirement') return <RequirementView data={data} />;
   return <EventView data={data} reload={load} />;
 };
 

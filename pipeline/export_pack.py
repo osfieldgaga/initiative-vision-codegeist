@@ -3,7 +3,8 @@
 
 An evidence pack is one JSON file per drive:
   {"session", "source", "events": [ {event fields, "frames": [{seq, file, t_s, data_uri}],
-                                      "can_window": [{t_s, mph, brake, blinker, standstill, steer}]} ]}
+                                      "can_window": [{t_s, mph, brake, blinker, standstill, steer_deg}],
+                                      "clip": {t0, t1, frames, webp (data URI), mp4 (base64)}} ]}
 
 Privacy: the session folder must be a privacy copy (see CONTEXT.md, section 2). The script refuses to run
 if the folder has no PRIVACY.md, still has a raw can.csv, or its decoded.csv still has GPS columns.
@@ -27,6 +28,13 @@ from pathlib import Path
 
 CAN_PAD_S = 5.0          # seconds of CAN context before and after each event
 MAX_FRAMES = 4           # key frames per event
+CLIP_PAD_S = 1.0         # clip: seconds shown before and after a short event
+CLIP_MIN_S = 3.0         # clip length bounds (s)
+CLIP_MAX_S = 5.0
+# The looping preview in the panel: (fps, width px, quality) tried in order until it is small enough.
+# The MP4 attachment keeps every frame (15 fps) at --width.
+CLIP_WEBP_STEPS = [(6, 320, 40), (5, 288, 32), (4, 256, 25), (4, 224, 20)]
+CLIP_WEBP_MAX_BYTES = 120 * 1024
 
 
 def check_privacy_copy(session: Path) -> None:
@@ -108,6 +116,110 @@ def make_frame_encoder(lld_dir, width: int, quality: int):
     return encode
 
 
+def clip_window(ev: dict) -> tuple:
+    """The 3–5 s the clip shows. Short events: the event plus 1 s each side. Long events: 5 s centred on
+    the moment the claims cite (their median time), or on the middle of the event if there are no claims."""
+    t0, t1 = ev["t_start"] - CLIP_PAD_S, ev["t_end"] + CLIP_PAD_S
+    if t1 - t0 > CLIP_MAX_S:
+        times = sorted(c["t_s"] for c in ev.get("claims", []) if c.get("t_s") is not None)
+        mid = times[len(times) // 2] if times else (ev["t_start"] + ev["t_end"]) / 2
+        mid = min(max(mid, ev["t_start"]), ev["t_end"])
+        t0, t1 = mid - CLIP_MAX_S / 2, mid + CLIP_MAX_S / 2
+    if t1 - t0 < CLIP_MIN_S:
+        mid = (t0 + t1) / 2
+        t0, t1 = mid - CLIP_MIN_S / 2, mid + CLIP_MIN_S / 2
+    return max(t0, 0.0), t1
+
+
+def make_clip_encoder(session: Path, timeline: list, lld_dir, width: int):
+    """Return clip(ev) -> {t0, t1, frames, webp, mp4} (data URIs), or None without --lld-dir.
+
+    Every frame in the window is straightened like the key frames and gets a bar burned in with the time,
+    speed, brake, steering wheel angle and blinker from the nearest fused CAN row, so a reviewer can watch
+    what the car did while it happened. A red border marks frames inside the event itself.
+    Two encodings (ffmpeg): an animated WebP that loops inside the panel, and an H.264 MP4 that is attached
+    to the issue, where Jira plays it with pause, scrub and full screen."""
+    if lld_dir is None:
+        return None
+    import bisect
+    import subprocess
+    import tempfile
+    sys.path.insert(0, str(lld_dir))
+    import cv2 as cv  # noqa: E402
+    import lld  # noqa: E402  (Nebius repo, read only)
+
+    with (session / "frames.csv").open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    ts0 = int(rows[0]["timestamp_ns"])
+    frames = [((int(r["timestamp_ns"]) - ts0) / 1e9, r["filename"]) for r in rows]
+    frame_t = [t for t, _ in frames]
+    tl_t = [r["t_s"] for r in timeline]
+
+    def can_at(t):
+        i = min(bisect.bisect_left(tl_t, t), len(tl_t) - 1)
+        if i > 0 and abs(tl_t[i - 1] - t) < abs(tl_t[i] - t):
+            i -= 1
+        return timeline[i]["can"]
+
+    def steer_text(deg):
+        # GM sign convention, checked on c12 (a real right turn reads -417): negative = right, positive = left.
+        if deg is None:
+            return "steer ?"
+        return f"steer {abs(deg):3.0f} deg {'L' if deg > 2 else 'R' if deg < -2 else ''}"
+
+    def overlay(img, t, c, inside):
+        h, w = img.shape[:2]
+        cv.rectangle(img, (0, h - 30), (w, h), (0, 0, 0), -1)
+        steer = c.get("steering_deg")
+        parts = [f"t {t:6.1f}s", f"{c.get('speed_mph') or 0:4.1f} mph",
+                 steer_text(steer)]
+        cv.putText(img, "   ".join(parts), (6, h - 10), cv.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv.LINE_AA)
+        x = w - 6
+        for label, on, colour in (("BRAKE", c.get("brake"), (40, 40, 230)),
+                                  (f"BLINK {(c.get('blinker') or '')[:1].upper()}", c.get("blinker"), (0, 200, 255))):
+            (tw, _), _ = cv.getTextSize(label, cv.FONT_HERSHEY_SIMPLEX, 0.45, 1)
+            x -= tw + 8
+            if on:
+                cv.rectangle(img, (x - 3, h - 25), (x + tw + 3, h - 5), colour, -1)
+                cv.putText(img, label, (x, h - 10), cv.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 0), 1, cv.LINE_AA)
+        if inside:
+            cv.rectangle(img, (0, 0), (w - 1, h - 31), (40, 40, 230), 3)
+        return img
+
+    def ffmpeg(src_dir, args_out, out):
+        cmd = ["ffmpeg", "-loglevel", "error", "-y", "-framerate", "15", "-i", str(src_dir / "%04d.jpg"),
+               *args_out, str(out)]
+        subprocess.run(cmd, check=True)
+        return out.read_bytes()
+
+    def clip(ev):
+        t0, t1 = clip_window(ev)
+        lo, hi = bisect.bisect_left(frame_t, t0), bisect.bisect_right(frame_t, t1)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            for n, (t, name) in enumerate(frames[lo:hi]):
+                img = lld.undistort_frame(cv.imread(str(session / name)))
+                h, w = img.shape[:2]
+                img = cv.resize(img, (width, round(h * width / w) // 2 * 2), interpolation=cv.INTER_AREA)
+                img = overlay(img, t, can_at(t), ev["t_start"] <= t <= ev["t_end"])
+                cv.imwrite(str(tmp / f"{n:04d}.jpg"), img, [cv.IMWRITE_JPEG_QUALITY, 92])
+            mp4 = ffmpeg(tmp, ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "30", "-preset", "slow",
+                               "-movflags", "+faststart", "-an"], tmp / "clip.mp4")
+            # The preview is stored in one Forge KVS value (240 KiB), so step down until it fits the budget.
+            for fps, w_px, quality in CLIP_WEBP_STEPS:
+                webp = ffmpeg(tmp, ["-vf", f"fps={fps},scale={w_px}:-2", "-c:v", "libwebp_anim",
+                                    "-quality", str(quality), "-loop", "0", "-an"], tmp / "clip.webp")
+                if len(webp) <= CLIP_WEBP_MAX_BYTES:
+                    break
+        return {
+            "t0": round(t0, 2), "t1": round(t1, 2), "frames": hi - lo,
+            "webp": "data:image/webp;base64," + base64.b64encode(webp).decode("ascii"),
+            "mp4": base64.b64encode(mp4).decode("ascii"),
+        }
+
+    return clip
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run", type=Path, required=True, help="Nebius run folder (has agent/events.json)")
@@ -117,6 +229,7 @@ def main() -> None:
     ap.add_argument("--lld-dir", type=Path, help="folder with lld.py; straightens frames (needs OpenCV)")
     ap.add_argument("--width", type=int, default=480, help="frame width when straightening (px)")
     ap.add_argument("--quality", type=int, default=80, help="JPEG quality when straightening")
+    ap.add_argument("--no-clips", action="store_true", help="skip the 3-5 s clips (they need --lld-dir and ffmpeg)")
     args = ap.parse_args()
 
     check_privacy_copy(args.session)
@@ -124,6 +237,7 @@ def main() -> None:
     timeline = load_timeline(args.run / "timeline.jsonl")
     wanted = {e for e in args.events.split(",") if e}
     encode = make_frame_encoder(args.lld_dir, args.width, args.quality)
+    clip = None if args.no_clips else make_clip_encoder(args.session, timeline, args.lld_dir, args.width)
 
     out_events = []
     for ev in events:
@@ -136,10 +250,12 @@ def main() -> None:
             fr["data_uri"] = "data:image/jpeg;base64," + base64.b64encode(jpg).decode("ascii")
         ev["frames"] = frames
         ev["can_window"] = can_window(timeline, ev["t_start"] - CAN_PAD_S, ev["t_end"] + CAN_PAD_S)
+        if clip:
+            ev["clip"] = clip(ev)
         out_events.append(ev)
 
     pack = {
-        "pack_version": 1,
+        "pack_version": 2,
         "session": args.session.name,
         "source": "privacy copy (PRIVACY.md present, no raw CAN, no GPS)",
         "drive": {

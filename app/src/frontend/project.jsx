@@ -14,8 +14,23 @@ const App = () => {
   const [overview, setOverview] = useState(null);
   const [progress, setProgress] = useState(null); // { done, total, current }
   const [error, setError] = useState(null);
+  const [reqs, setReqs] = useState(null);
+  const [seeding, setSeeding] = useState(false);
+
+  const loadRequirements = async () => {
+    const r = await invoke('requirementsOverview');
+    if (r?.error) setError(r.error); else setReqs(r);
+  };
+  const seedRequirements = async () => {
+    setSeeding(true); setError(null);
+    const r = await invoke('seedRequirements');
+    if (r?.error) setError(r.error);
+    await loadRequirements();
+    setSeeding(false);
+  };
 
   const refresh = async () => {
+    loadRequirements();
     const s = await invoke('importStatus');
     if (s?.error) { setError(s.error); return; }
     setStatus(s);
@@ -37,6 +52,21 @@ const App = () => {
       const r = await invoke('importEvent', { index: i });
       if (r?.error) { setError(`Event ${i + 1}: ${r.error}`); break; }
     }
+    setProgress(null);
+    await refresh();
+  };
+
+  // The issues exist but came from an older evidence pack: re-run every event to add the new evidence
+  // (clips, attachments). No issues are created and review decisions are left alone.
+  const runUpdate = async () => {
+    setError(null);
+    for (let i = 0; i < status.total; i += 1) {
+      setProgress({ done: i, total: status.total, current: `Updating evidence for event ${i + 1} of ${status.total}…` });
+      const r = await invoke('importEvent', { index: i });
+      if (r?.error) { setError(`Event ${i + 1}: ${r.error}`); setProgress(null); return; }
+    }
+    const f = await invoke('finishUpdate');
+    if (f?.error) setError(f.error);
     setProgress(null);
     await refresh();
   };
@@ -75,6 +105,14 @@ const App = () => {
                 <Text>{`This drive was already imported into project ${status.otherProject}. Importing here creates a second copy.`}</Text>
               </SectionMessage>
             )}
+            {status.needsUpdate && !progress && (
+              <SectionMessage appearance="information" title="New evidence available">
+                <Text>
+                  {`This app version adds a 3–5 s clip to every event (looping in the panel, full video attached to the issue). Update the ${status.imported} imported issues; review decisions stay as they are.`}
+                </Text>
+                <Button onClick={runUpdate}>Update evidence</Button>
+              </SectionMessage>
+            )}
             {progress ? (
               <Stack space="space.100">
                 <ProgressBar value={progress.done / progress.total} ariaLabel="Import progress" />
@@ -90,6 +128,49 @@ const App = () => {
             )}
           </Stack>
         </Box>
+      )}
+
+      {reqs && (
+        <Stack space="space.150">
+          <Inline space="space.100" alignBlock="center">
+            <Heading size="medium">Requirements</Heading>
+            {reqs.missing > 0 && (
+              <Button appearance="primary" onClick={seedRequirements} isDisabled={seeding}>
+                {seeding ? 'Creating…' : `Create requirement issues (${reqs.missing})`}
+              </Button>
+            )}
+          </Inline>
+          <Text size="small">
+            Confirmed and corrected events are linked to the requirements their type tests and checked on the
+            recorded drive. Closed-loop simulation results are added per requirement once the MATLAB loop runs.
+          </Text>
+          <DynamicTable
+            head={{ cells: ['Requirement', 'Events tested', 'Real drive', 'Simulation'].map((c) => ({ key: c, content: c })) }}
+            rows={reqs.requirements.map((r) => ({
+              key: r.reqId,
+              cells: [
+                {
+                  key: 'r',
+                  content: r.issueKey
+                    ? <Link href={`/browse/${r.issueKey}`}>{`${r.issueKey} · ${r.reqId} · ${r.title}`}</Link>
+                    : `${r.reqId} · ${r.title} (not created yet)`,
+                },
+                { key: 'n', content: String(r.events) },
+                {
+                  key: 'p',
+                  content: (
+                    <Inline space="space.050">
+                      <Lozenge appearance="success">{`pass ${r.counts.pass || 0}`}</Lozenge>
+                      <Lozenge appearance="removed">{`fail ${r.counts.fail || 0}`}</Lozenge>
+                      {r.counts.unknown ? <Lozenge>{`no data ${r.counts.unknown}`}</Lozenge> : null}
+                    </Inline>
+                  ),
+                },
+                { key: 's', content: <Lozenge>not run</Lozenge> },
+              ],
+            }))}
+          />
+        </Stack>
       )}
 
       {overview?.events?.length > 0 && (

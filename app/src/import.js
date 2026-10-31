@@ -9,6 +9,9 @@ import * as store from './lib/store';
 import { eventTitle } from './lib/vocab';
 
 const SESSION = samplePack.session;
+// Bumped by the exporter when the pack gains new evidence (v2: 3–5 s clips). Issues imported from an older
+// pack are brought up to date by "Update evidence" on the project page, without creating new issues.
+const PACK_VERSION = samplePack.pack_version || 1;
 const DRIVE_LABEL = 'initiative-vision';
 
 const driveDate = (session) => `${session.slice(0, 4)}-${session.slice(4, 6)}-${session.slice(6, 8)}`;
@@ -34,6 +37,9 @@ export async function importStatus({ projectKey }) {
     total: samplePack.events.length,
     imported,
     epicKey: sameProject ? drive.epicKey : null,
+    // Imported from an older pack: the issues exist but lack the newer evidence (e.g. clips).
+    needsUpdate: Boolean(sameProject && imported > 0 && (drive.packVersion || 1) < PACK_VERSION),
+    packVersion: PACK_VERSION,
     otherProject: drive && !sameProject ? drive.projectKey : null,
   };
 }
@@ -78,6 +84,7 @@ export async function importDrive({ projectKey, panelKey }) {
     epicIsEpic: Boolean(types.Epic),
     eventIds: samplePack.events.map((e) => e.id),
     importedAt: new Date().toISOString(),
+    packVersion: PACK_VERSION,
   };
   await store.setDrive(SESSION, drive);
   return drive;
@@ -91,7 +98,13 @@ export async function importEvent({ projectKey, index, panelKey }) {
   if (!drive || drive.projectKey !== projectKey) throw new Error('Import the drive first.');
 
   const already = await store.getIssueKey(SESSION, e.id);
-  if (already && (await jira.issueExists(already))) return { eventId: e.id, issueKey: already, skipped: true };
+  if (already && (await jira.issueExists(already))) {
+    // Already imported: only refresh the evidence when this pack is newer than the one it came from.
+    const stored = await store.getEvidence(SESSION, e.id);
+    if ((stored?.packVersion || 1) >= PACK_VERSION) return { eventId: e.id, issueKey: already, skipped: true };
+    await storeEvidence(e, already);
+    return { eventId: e.id, issueKey: already, updated: true };
+  }
 
   const types = await jira.projectIssueTypes(projectKey);
   const taskType = types.Task || Object.values(types).find((t) => !t.subtask && t.name !== 'Epic');
@@ -114,13 +127,7 @@ export async function importEvent({ projectKey, index, panelKey }) {
   if (drive.epicIsEpic) fields.parent = { key: drive.epicKey };
   const created = await jira.createIssue(fields);
 
-  // Evidence into app storage: frames one key each, the rest as one value.
-  const { frames, ...rest } = e;
-  for (const f of frames) await store.setFrame(SESSION, f.seq, f.data_uri);
-  await store.setEvidence(SESSION, e.id, {
-    ...rest,
-    frames: frames.map(({ seq, file, t_s }) => ({ seq, file, t_s })),
-  });
+  await storeEvidence(e, created.key);
 
   // Small, searchable fields on the issue itself (JQL aliases are in the manifest).
   await jira.setProperty(created.key, {
@@ -136,17 +143,65 @@ export async function importEvent({ projectKey, index, panelKey }) {
   await store.setIssueKey(SESSION, e.id, created.key);
   await jira.openPanel(created.key, panelKey);
 
-  // Key frames as attachments too, so the evidence is visible with the issue. Non-fatal.
-  let attached = 0;
+  return { eventId: e.id, issueKey: created.key };
+}
+
+/**
+ * Write one event's evidence: key frames (one KVS key each), the looping clip preview, the rest of the
+ * evidence (one KVS value), and the attachments on the issue (key frames as JPEG, the clip as MP4).
+ * Safe to run again on the same issue: attachments that already exist by name are not uploaded twice.
+ */
+async function storeEvidence(e, issueKey) {
+  const { frames, clip, ...rest } = e;
+  for (const f of frames) await store.setFrame(SESSION, f.seq, f.data_uri);
+  if (clip?.webp) await store.setClip(SESSION, e.id, clip.webp);
+
+  const existing = await jira.attachmentNames(issueKey);
   for (const f of frames) {
+    if (existing.has(f.file)) continue;
     try {
-      const bytes = Buffer.from(f.data_uri.split(',')[1], 'base64');
-      if (await jira.attachJpeg(created.key, f.file, bytes)) attached += 1;
+      await jira.attachJpeg(issueKey, f.file, Buffer.from(f.data_uri.split(',')[1], 'base64'));
     } catch (err) {
-      console.warn(`attachment ${f.file} on ${created.key} failed: ${err.message}`);
+      console.warn(`attachment ${f.file} on ${issueKey} failed: ${err.message}`);
     }
   }
-  return { eventId: e.id, issueKey: created.key, attached };
+  // The MP4 is where a reviewer can pause, scrub and go full screen; Jira previews it in the issue.
+  let clipAttachment = null;
+  if (clip?.mp4) {
+    const name = `${e.id}-clip-${clip.t0.toFixed(1)}-${clip.t1.toFixed(1)}s.mp4`;
+    clipAttachment = existing.get(name) || null;
+    if (!clipAttachment) {
+      try {
+        clipAttachment = await jira.attachFile(issueKey, name, Buffer.from(clip.mp4, 'base64'), 'video/mp4');
+      } catch (err) {
+        console.warn(`clip attachment on ${issueKey} failed: ${err.message}`);
+      }
+    }
+  }
+
+  await store.setEvidence(SESSION, e.id, {
+    ...rest,
+    packVersion: PACK_VERSION,
+    frames: frames.map(({ seq, file, t_s }) => ({ seq, file, t_s })),
+    clip: clip ? {
+      t0: clip.t0,
+      t1: clip.t1,
+      frames: clip.frames,
+      attachment: clipAttachment ? { id: clipAttachment.id, filename: clipAttachment.filename } : null,
+    } : null,
+  });
+}
+
+/** After "Update evidence" has run over every event, record that the drive is on the current pack. */
+export async function finishUpdate({ projectKey }) {
+  const drive = await store.getDrive(SESSION);
+  if (!drive || drive.projectKey !== projectKey) return { skipped: true };
+  for (const e of samplePack.events) {
+    const ev = await store.getEvidence(SESSION, e.id);
+    if ((ev?.packVersion || 1) < PACK_VERSION) return { done: false, missing: e.id };
+  }
+  await store.setDrive(SESSION, { ...drive, packVersion: PACK_VERSION });
+  return { done: true };
 }
 
 /** One-time backfill: pre-open the panel on the epic and every event issue already imported. */

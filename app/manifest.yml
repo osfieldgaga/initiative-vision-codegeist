@@ -25,6 +25,9 @@ modules:
         - path: eventId
           type: string
           searchAlias: ivEventId
+        - path: reqId
+          type: string
+          searchAlias: ivReqId
         - path: tStart
           type: number
           searchAlias: ivTStart

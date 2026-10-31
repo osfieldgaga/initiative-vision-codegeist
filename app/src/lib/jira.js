@@ -74,16 +74,64 @@ export async function transitionToCategory(issueKey, categoryKey) {
   return t.to.name;
 }
 
-/** Upload one JPEG as an attachment. Non-fatal: the evidence also lives in app storage. */
-export async function attachJpeg(issueKey, fileName, jpegBytes) {
+/**
+ * Upload one file as an attachment and return Jira's attachment record ({ id, filename, ... }), or null
+ * when the upload fails. Non-fatal by design: the evidence also lives in app storage.
+ */
+export async function attachFile(issueKey, fileName, bytes, mimeType) {
   const form = new FormData();
-  form.append('file', new Blob([jpegBytes], { type: 'image/jpeg' }), fileName);
+  form.append('file', new Blob([bytes], { type: mimeType }), fileName);
   const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}/attachments`, {
     method: 'POST',
-    headers: { 'X-Atlassian-Token': 'no-check' },
+    headers: { 'X-Atlassian-Token': 'no-check' }, // required by Jira for multipart uploads
     body: form,
   });
-  return res.ok;
+  if (!res.ok) return null;
+  const list = await res.json().catch(() => []);
+  return list[0] || null;
+}
+
+/** Upload one JPEG as an attachment. Returns true when it worked. */
+export async function attachJpeg(issueKey, fileName, jpegBytes) {
+  return Boolean(await attachFile(issueKey, fileName, jpegBytes, 'image/jpeg'));
+}
+
+/** File names already attached to an issue, so a re-run doesn't upload the same clip twice. */
+export async function attachmentNames(issueKey) {
+  const issue = await getIssue(issueKey, 'attachment');
+  return new Map((issue.fields.attachment || []).map((a) => [a.filename, a]));
+}
+
+/** JQL search (new endpoint). Returns the issues with the requested fields and issue properties. */
+export async function searchIssues(jql, fields = ['summary', 'status'], properties = [PROPERTY_KEY], maxResults = 100) {
+  const data = await call('POST', route`/rest/api/3/search/jql`, { jql, fields, properties, maxResults });
+  return data?.issues || [];
+}
+
+// Issue links. The site only has Jira's default link types, so events link to requirements with "Relates"
+// (adding a dedicated "Tests" type needs Jira admin permission, which this app does not ask for).
+export const LINK_TYPE = 'Relates';
+
+/** The issue's links as [{ id, otherKey }]. */
+export async function getLinks(issueKey) {
+  const issue = await getIssue(issueKey, 'issuelinks');
+  return (issue.fields.issuelinks || []).map((l) => ({
+    id: l.id,
+    type: l.type?.name,
+    otherKey: (l.outwardIssue || l.inwardIssue)?.key,
+  }));
+}
+
+export async function createLink(fromKey, toKey, typeName = LINK_TYPE) {
+  return call('POST', route`/rest/api/3/issueLink`, {
+    type: { name: typeName },
+    inwardIssue: { key: fromKey },
+    outwardIssue: { key: toKey },
+  });
+}
+
+export async function deleteLink(linkId) {
+  return call('DELETE', route`/rest/api/3/issueLink/${linkId}`);
 }
 
 /**

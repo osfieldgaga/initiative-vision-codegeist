@@ -71,6 +71,9 @@ box(2.5, 2.6, "Drive recorded on the Pi\nfront camera frames + CAN bus", 0)
 box(2.5, 4.3, "privacy_package.py\nblur faces & plates,\ndrop GPS + raw CAN (VIN)", 0, h=1.3)
 box(2.5, 6.2, "Pipeline: OpenCV vision\n→ fuse with CAN → rules\npropose candidate events", 0, h=1.3)
 arrow((2.5, 3.18), (2.5, 3.63)); arrow((2.5, 4.97), (2.5, 5.53))
+box(6.5, 3.9, "Object detector on the privacy\ncopy: traffic lights (+ colour),\npeople, vehicles → candidates", 1, "planned", h=1.3, w=3.4)
+arrow((4.3, 4.3), (4.8, 3.9), color=GREY, ls=(0, (2, 2)))
+arrow((5.2, 4.55), (4.3, 5.9), "boxes", GREY, ls=(0, (2, 2)), lpos=0.45, loff=(0.35, 0))
 
 # 2. Agent + validator
 box(6.5, 6.2, "Nemotron agent reviews each\ncandidate: get_window,\nlook_at_frames (VL), rerun_vision", 1, h=1.3)
@@ -98,7 +101,7 @@ box(10.5, 14.6, "Drive epic + one issue per event\n(frames attached, panel pre-o
 arrow((10.5, 13.25), (10.5, 13.95))
 
 # 5. Human review
-box(14.5, 14.6, "Engineer opens the issue →\nDrive evidence panel: frames,\nCAN plot, claims, verdict", 3, "built", h=1.3)
+box(14.5, 14.6, "Engineer opens the issue →\nevidence panel: 3–5 s clip, frames,\nspeed/brake + steering/blinker\ncharts, claims, verdict", 3, "built", h=1.5)
 arrow((12.3, 14.6), (12.7, 14.6))
 box(18.5, 12.6, "Optional: re-check live\nwith Nemotron VL (built)\nor ask Rovo 'Drive analyst'\n(blocked: no Rovo on site)", 4, "partial", h=1.5, w=3.5)
 ax.text(18.5, 11.6, "(Forge → Nemotron egress)", ha="center", fontsize=7, color=GREY, style="italic")
@@ -115,7 +118,7 @@ box(18.5, 16.8, "CORRECT → engineer edits\ntype / detail / side", 4, "built", 
 ax.text(18.5, 17.55, "(still a human step, in Jira)", ha="center", fontsize=7, color=GREY, style="italic")
 arrow((16.0, 16.8), (16.8, 16.8), "Correct", "#d9730d")
 # Confirm + corrected join
-box(10.5, 19.0, "Stored as ground-truth label\n(JQL: ivReview), comment, status\n→ In Progress; accuracy score: planned", 2, "partial", h=1.3)
+box(10.5, 19.0, "Ground-truth label (JQL ivReview),\nlinked to requirements + checked\non the real drive; → In Progress", 2, "partial", h=1.3)
 arrow((14.5, 17.5), (12.3, 18.8), "Confirm", GREEN, lpos=0.45)
 arrow((18.5, 17.85), (12.3, 19.2), "", "#d9730d", rad=-0.12)
 

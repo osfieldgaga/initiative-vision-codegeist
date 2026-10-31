@@ -4,7 +4,10 @@ import * as jira from '../lib/jira';
 import * as store from '../lib/store';
 import { checkCombination, eventTitle } from '../lib/vocab';
 import { askFrames } from '../nemotron';
-import { importDrive, importEvent, importStatus, openPanels } from '../import';
+import { finishUpdate, importDrive, importEvent, importStatus, openPanels } from '../import';
+import {
+  eventRequirements, requirementPanel, requirementsOverview, seedRequirements, syncRequirementLinks,
+} from '../requirements';
 
 const resolver = new Resolver();
 
@@ -14,10 +17,11 @@ const resolver = new Resolver();
 async function loadEvent(prop) {
   const evidence = await store.getEvidence(prop.session, prop.eventId);
   if (!evidence) return null;
-  const frames = await Promise.all(
-    evidence.frames.map(async (f) => ({ ...f, data_uri: await store.getFrame(prop.session, f.seq) }))
-  );
-  return { ...evidence, frames };
+  const [frames, clipPreview] = await Promise.all([
+    Promise.all(evidence.frames.map(async (f) => ({ ...f, data_uri: await store.getFrame(prop.session, f.seq) }))),
+    evidence.clip ? store.getClip(prop.session, prop.eventId) : null,
+  ]);
+  return { ...evidence, frames, clip: evidence.clip ? { ...evidence.clip, preview: clipPreview } : null };
 }
 
 /** The drive epic's children with their review state, for the drive overview. */
@@ -54,9 +58,12 @@ resolver.define('getPanel', async ({ context }) => {
   const prop = await jira.getProperty(issueKey);
   if (!prop) return { kind: 'none' };
   if (prop.kind === 'drive') return { kind: 'drive', session: prop.session, events: await driveOverview(issueKey) };
+  if (prop.kind === 'requirement') return { kind: 'requirement', issueKey, ...(await requirementPanel(issueKey, prop)) };
   const event = await loadEvent(prop);
   if (!event) return { kind: 'error', error: `No evidence stored for ${prop.eventId}. Re-import the drive.` };
-  return { kind: 'event', issueKey, prop, event };
+  // Requirements this event tests (only once a human has confirmed or corrected it), checked on the drive.
+  const requirements = await eventRequirements(issueKey, prop, event);
+  return { kind: 'event', issueKey, prop, event, requirements };
 });
 
 // ---------- the human decision ----------
@@ -118,6 +125,15 @@ resolver.define('review', async ({ payload, context }) => {
     pending: [[who, jira.text(' reopened the review.')]],
   }[state];
   if (note) lines.push([jira.strong('Note: '), jira.text(note)]);
+
+  // Traceability: a confirmed or corrected event is linked to the requirements its type tests; a rejected
+  // or reopened one is unlinked. Non-fatal, so a link problem never loses the review decision itself.
+  try {
+    const tested = await syncRequirementLinks(issueKey, label);
+    if (tested.length) lines.push([jira.text(`Tests requirement${tested.length > 1 ? 's' : ''} ${tested.join(', ')}.`)]);
+  } catch (err) {
+    console.warn(`requirement links for ${issueKey}: ${err.message}`);
+  }
   await jira.addComment(issueKey, lines);
   const status = await jira.transitionToCategory(issueKey, REVIEW_STATUS[state]);
   return { ok: true, state, status };
@@ -171,6 +187,9 @@ resolver.define('importStatus', wrap(importStatus));
 resolver.define('importDrive', wrap(importDrive));
 resolver.define('importEvent', wrap(importEvent));
 resolver.define('openPanels', wrap(openPanels));
+resolver.define('finishUpdate', wrap(finishUpdate));
+resolver.define('seedRequirements', wrap(seedRequirements));
+resolver.define('requirementsOverview', wrap(requirementsOverview));
 resolver.define('driveOverview', wrap(async ({ projectKey }) => {
   const s = await importStatus({ projectKey });
   return s.epicKey ? { epicKey: s.epicKey, events: await driveOverview(s.epicKey) } : { events: [] };
