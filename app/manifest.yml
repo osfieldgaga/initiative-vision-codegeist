@@ -1,0 +1,105 @@
+modules:
+  jira:issuePanel:
+    - key: drive-evidence-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Drive evidence
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:projectPage:
+    - key: initiative-vision-project-page
+      resource: project
+      resolver:
+        function: resolver
+      render: native
+      title: Initiative Vision
+  jira:entityProperty:
+    - key: iv-event-index
+      entityType: issue
+      propertyKey: initiative-vision
+      values:
+        - path: kind
+          type: string
+          searchAlias: ivKind
+        - path: eventId
+          type: string
+          searchAlias: ivEventId
+        - path: tStart
+          type: number
+          searchAlias: ivTStart
+        - path: agent.type
+          type: string
+          searchAlias: ivAgentType
+        - path: agent.verdict
+          type: string
+          searchAlias: ivAgentVerdict
+        - path: review.state
+          type: string
+          searchAlias: ivReview
+        - path: label.type
+          type: string
+          searchAlias: ivLabelType
+        - path: label.detail
+          type: string
+          searchAlias: ivLabelDetail
+  rovo:agent:
+    - key: drive-analyst
+      name: Drive analyst
+      description: Answers questions about recorded test drives using the CAN data and frames behind each event.
+      prompt: |
+        You are Drive analyst, an assistant for ADAS test engineers. You answer questions about recorded test
+        drives. Times are seconds from the start of the drive.
+        Only state values that the tools returned. When you quote a value, give its t_s and CAN row (can_row)
+        so the engineer can trace it. If the data doesn't cover the time asked about, say so.
+        Speeds are in mph. A stop is a full stop only when mph reaches 0.0.
+      conversationStarters:
+        - What was the car doing between 295 and 305 seconds?
+        - Did the car come to a full stop near 300 s?
+      actions:
+        - get-window
+  action:
+    - key: get-window
+      name: Get drive window
+      function: getWindow
+      actionVerb: GET
+      description: >
+        Returns the fused CAN rows (speed in mph, brake, blinker, standstill flag, steering angle, CAN row id)
+        for a recorded drive between t0 and t1 seconds from the start of the drive, about 3 rows per second.
+      inputs:
+        t0:
+          title: Start (s)
+          type: number
+          required: true
+          description: Start of the window, in seconds from the start of the drive.
+        t1:
+          title: End (s)
+          type: number
+          required: true
+          description: End of the window, in seconds from the start of the drive.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: getWindow
+      handler: index.getWindow
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+  external:
+    fetch:
+      backend:
+        - address: api.tokenfactory.nebius.com
+resources:
+  - key: main
+    path: src/frontend/panel.jsx
+  - key: project
+    path: src/frontend/project.jsx
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/53bb1769-6d77-42e2-a4be-c2c3e886c400
