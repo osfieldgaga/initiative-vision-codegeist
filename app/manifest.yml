@@ -28,6 +28,9 @@ modules:
         - path: reqId
           type: string
           searchAlias: ivReqId
+        - path: sim.status
+          type: string
+          searchAlias: ivSim
         - path: tStart
           type: number
           searchAlias: ivTStart

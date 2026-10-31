@@ -128,17 +128,17 @@ ax.text(18.5, 21.4, "status: Scenario built", ha="center", fontsize=7, color=GRE
 arrow((12.3, 19.3), (16.7, 20.4))
 box(18.5, 22.7, "Closed-loop simulation\nMathWorks controller under test:\nnominal + perturbations", 4, "planned", h=1.3, w=3.6)
 arrow((18.5, 21.6), (18.5, 22.05))
-diamond(18.5, 24.8, "Requirement\nchecks pass?", 4, "planned", w=3.2)
+diamond(18.5, 24.8, "Requirement\nchecks pass?\n(app recomputes)", 4, "built", w=3.2)
 arrow((18.5, 23.35), (18.5, 24.1))
 ax.text(20.35, 23.75, "results → web trigger", ha="right", fontsize=7, color=GREY, style="italic")
 
 # Pass
-box(10.5, 22.7, "PASS → result on the\nRequirement matrix (with evidence)\nstatus: Simulated → Done", 2, "planned", h=1.3, w=3.7)
+box(10.5, 22.7, "PASS → result on the\nRequirement matrix (with evidence)\nevent → Done (fixture runs so far)", 2, "built", h=1.3, w=3.7)
 arrow((16.9, 24.8), (12.35, 23.0), "pass", GREEN, rad=0.15, lpos=0.55)
 # Fail
-box(10.5, 25.0, "FAIL → Defect issue created,\nlinked to requirement, scenario,\nsim run + real frames & CAN rows", 2, "planned", h=1.3, w=3.7)
+box(10.5, 25.0, "FAIL → Defect issue created,\nlinked to requirement + event,\nsim run; event stays In Progress", 2, "built", h=1.3, w=3.7)
 arrow((16.9, 24.85), (12.35, 25.0), "fail", RED, lpos=0.55)
-box(14.5, 26.9, "Controls engineer fixes\nthe controller →\nnew controller version", 3, "planned", h=1.3)
+box(14.5, 26.9, "Controls engineer fixes\nthe controller → new version;\nDefect auto-resolves on pass", 3, "partial", h=1.3)
 arrow((10.5, 25.65), (12.7, 26.7), "", RED, rad=0.2)
 arrow((16.3, 26.9), (20.3, 22.9), "", "#d9730d", rad=0.45)
 ax.text(19.3, 26.75, "re-run sim with the\nnew controller version", ha="center", fontsize=8, color="#d9730d",

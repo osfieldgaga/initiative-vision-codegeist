@@ -16,6 +16,9 @@ const App = () => {
   const [error, setError] = useState(null);
   const [reqs, setReqs] = useState(null);
   const [seeding, setSeeding] = useState(false);
+  const [sim, setSim] = useState(null);         // recorded runs and whether each is loaded
+  const [simLog, setSimLog] = useState([]);     // what loading each run did
+  const [simBusy, setSimBusy] = useState(false);
 
   const loadRequirements = async () => {
     const r = await invoke('requirementsOverview');
@@ -29,8 +32,37 @@ const App = () => {
     setSeeding(false);
   };
 
+  const loadSim = async () => {
+    const r = await invoke('recordedRuns');
+    if (r?.error) setError(r.error); else setSim(r);
+  };
+  // One resolver call per run, so each stays far below the 25 s limit and the log fills as it goes.
+  const loadRecordedRuns = async () => {
+    setSimBusy(true); setError(null);
+    const log = [];
+    for (let i = 0; i < sim.runs.length; i += 1) {
+      const r = await invoke('ingestRecordedRun', { index: i });
+      const run = sim.runs[i];
+      let text;
+      if (r?.error) text = `${run.runId}: ${r.error}`;
+      else if (!r.ok) text = `${run.runId}: refused: ${r.errors.join('; ')}`;
+      else if (r.duplicate) text = `${run.runId}: already loaded`;
+      else {
+        const res = r.verdicts.map((v) => `${v.variantId} ${v.status}`).join(', ');
+        const d = r.defects.map((x) => `${x.issueKey} ${x.action.replace('_', ' ')}`).join(', ');
+        text = `${run.runId}: ${res}${d ? ` · Defects: ${d}` : ''}${r.eventStatus ? ` · event → ${r.eventStatus}` : ''}`;
+      }
+      log.push({ ok: r?.ok && !r?.error, text });
+      setSimLog([...log]);
+    }
+    await loadSim();
+    await loadRequirements();
+    setSimBusy(false);
+  };
+
   const refresh = async () => {
     loadRequirements();
+    loadSim();
     const s = await invoke('importStatus');
     if (s?.error) { setError(s.error); return; }
     setStatus(s);
@@ -166,11 +198,59 @@ const App = () => {
                     </Inline>
                   ),
                 },
-                { key: 's', content: <Lozenge>not run</Lozenge> },
+                {
+                  key: 's',
+                  content: (
+                    <Inline space="space.050">
+                      <Lozenge appearance="success">{`pass ${r.simCounts?.pass || 0}`}</Lozenge>
+                      <Lozenge appearance="removed">{`fail ${r.simCounts?.fail || 0}`}</Lozenge>
+                      <Lozenge>{`not run ${r.simCounts?.not_run || 0}`}</Lozenge>
+                    </Inline>
+                  ),
+                },
               ],
             }))}
           />
         </Stack>
+      )}
+
+      {sim && sim.runs.length > 0 && (
+        <Box xcss={card}>
+          <Stack space="space.150">
+            <Inline space="space.100" alignBlock="center" shouldWrap>
+              <Heading size="small">Recorded simulation results</Heading>
+              {sim.runs.some((r) => r.provenance === 'fixture') && <Lozenge appearance="moved">fixture</Lozenge>}
+            </Inline>
+            <Text size="small">
+              {`${sim.runs.length} runs in the results-contract format (docs/sim-results-contract.md). ` +
+                (sim.runs.some((r) => r.provenance === 'fixture')
+                  ? 'These are hand-made test data, not MATLAB output: they exercise the results panel, the requirement matrix and Defects until the MATLAB loop records real runs. '
+                  : '') +
+                'Only events a human confirmed or corrected are accepted.'}
+            </Text>
+            <DynamicTable
+              head={{ cells: ['Run', 'Controller', 'Event', 'Variants', 'Loaded'].map((c) => ({ key: c, content: c })) }}
+              rows={sim.runs.map((r) => ({
+                key: r.runId,
+                cells: [
+                  { key: 'r', content: r.runId },
+                  { key: 'c', content: r.version },
+                  { key: 'e', content: r.eventId },
+                  { key: 'v', content: String(r.variants) },
+                  { key: 'l', content: r.ingested ? <Lozenge appearance="success">loaded</Lozenge> : <Lozenge>not loaded</Lozenge> },
+                ],
+              }))}
+            />
+            <Inline>
+              <Button onClick={loadRecordedRuns} isDisabled={simBusy || sim.runs.every((r) => r.ingested)}>
+                {simBusy ? 'Loading…' : 'Load recorded simulation results'}
+              </Button>
+            </Inline>
+            {simLog.map((l, i) => (
+              <Text key={i} size="small">{`${l.ok ? '✓' : '✗'} ${l.text}`}</Text>
+            ))}
+          </Stack>
+        </Box>
       )}
 
       {overview?.events?.length > 0 && (

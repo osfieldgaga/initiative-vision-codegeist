@@ -60,7 +60,7 @@ export function thresholdText(c) {
   return `${{ '<=': '≤', '>=': '≥', '<': '<', '>': '>' }[c.op]} ${c.value} ${c.unit}`;
 }
 
-function compare(c, v) {
+export function compare(c, v) {
   switch (c.op) {
     case '<=': return v <= c.value;
     case '>=': return v >= c.value;

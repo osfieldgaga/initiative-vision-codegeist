@@ -9,6 +9,7 @@
 //   requirementsOverview  one row per requirement for the project page
 import * as jira from './lib/jira';
 import * as store from './lib/store';
+import { simCellsFor } from './sim';
 import {
   REQUIREMENTS, REQUIREMENT_LABEL, checkOnRealDrive, overallStatus, requirementById, requirementsFor, thresholdText,
 } from './lib/requirements';
@@ -146,8 +147,10 @@ async function verificationRows(projectKey, req) {
     if (!p?.label) continue;
     const evidence = await store.getEvidence(p.session, p.eventId);
     const results = evidence ? checkOnRealDrive(req, evidence, p.label) : [];
+    const sim = await simCellsFor(p.session, p.eventId, req.reqId);
     rows.push({
       key: i.key,
+      sim: sim.cells.length ? { status: sim.status, latestVersion: sim.latestVersion, cells: sim.cells } : null,
       summary: i.fields.summary,
       eventId: p.eventId,
       tStart: p.tStart,
@@ -160,6 +163,10 @@ async function verificationRows(projectKey, req) {
 }
 
 const countBy = (rows) => rows.reduce((m, r) => ({ ...m, [r.status]: (m[r.status] || 0) + 1 }), {});
+const simCountBy = (rows) => rows.reduce((m, r) => {
+  const st = r.sim?.status || 'not_run';
+  return { ...m, [st]: (m[st] || 0) + 1 };
+}, {});
 
 /** Data for the panel on a requirement issue. */
 export async function requirementPanel(issueKey, prop) {
@@ -173,7 +180,8 @@ export async function requirementPanel(issueKey, prop) {
     criteria: req.criteria.map((c) => ({ ...c, threshold: thresholdText(c) })),
     rows,
     counts: countBy(rows),
-    simulation: { status: 'not_run', note: 'Closed-loop results arrive through the results contract (weeks 2–3, MATLAB in week 5).' },
+    simCounts: simCountBy(rows),
+    simulation: { note: 'Closed-loop results arrive through the results contract (docs/sim-results-contract.md). Fixture runs are hand-made test data, not MATLAB.' },
   };
 }
 
@@ -185,7 +193,7 @@ export async function requirementsOverview({ projectKey }) {
   for (const req of REQUIREMENTS) {
     const key = keys[req.reqId];
     const rows = key ? await verificationRows(projectKey, req) : [];
-    out.push({ reqId: req.reqId, title: req.title, issueKey: key || null, events: rows.length, counts: countBy(rows) });
+    out.push({ reqId: req.reqId, title: req.title, issueKey: key || null, events: rows.length, counts: countBy(rows), simCounts: simCountBy(rows) });
   }
   return { requirements: out, missing: out.filter((r) => !r.issueKey).length };
 }

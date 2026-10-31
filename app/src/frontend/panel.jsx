@@ -213,6 +213,7 @@ const EventView = ({ data, reload }) => {
       <Text><Strong>Why the rules flagged it: </Strong>{e.candidate?.rule}</Text>
 
       <RequirementsTested prop={prop} requirements={data.requirements || []} />
+      <SimulationSection prop={prop} sim={data.simulation} />
 
       {e.clip && (
         <Stack space="space.050">
@@ -313,6 +314,113 @@ const RequirementsTested = ({ prop, requirements }) => {
   );
 };
 
+const fmtNum = (v) => (v === null || v === undefined ? '—' : Number(v).toFixed(2));
+const metricsText = (criteria) => criteria.map((c) => `${c.metric} ${fmtNum(c.value)}`).join(' · ');
+
+/** Speed and distance-to-stop-line traces, one series per variant (and controller version). */
+const traceData = (traces, field, name) =>
+  traces.flatMap((tr) => tr.t_s.map((t, i) => ({ t, value: tr[field]?.[i], series: name(tr) })))
+    .filter((d) => d.value !== undefined && d.value !== null);
+
+const FixtureTag = ({ items }) =>
+  (items.some((x) => x.provenance === 'fixture')
+    ? <Lozenge appearance="moved">fixture: hand-made test data, not MATLAB</Lozenge>
+    : null);
+
+/** Closed-loop simulation results of this event (from the results contract). */
+const SimulationSection = ({ prop, sim }) => {
+  if (!sim) {
+    return prop.label
+      ? <Text size="small">Simulation: not run yet. Results arrive through the results contract.</Text>
+      : null;
+  }
+  const table = {
+    head: { cells: ['Requirement', 'Variant', 'Result', 'Controller', 'Metrics', 'Defect'].map((c) => ({ key: c, content: c })) },
+    rows: sim.cells.map((c) => ({
+      key: `${c.reqId}|${c.variantId}`,
+      cells: [
+        { key: 'r', content: c.reqId },
+        { key: 'v', content: c.variantId },
+        { key: 's', content: <CheckLozenge status={c.status} /> },
+        { key: 'c', content: c.version },
+        { key: 'm', content: metricsText(c.criteria) },
+        { key: 'd', content: c.defect ? <Link href={`/browse/${c.defect}`}>{c.defect}</Link> : '—' },
+      ],
+    })),
+  };
+  const label = (tr) => `${tr.variantId} (v${tr.version})`;
+  return (
+    <Stack space="space.100">
+      <Inline space="space.100" alignBlock="center" shouldWrap>
+        <Heading size="xsmall">Closed-loop simulation</Heading>
+        <CheckLozenge status={sim.status} prefix={`controller ${sim.latestVersion}`} />
+        <FixtureTag items={sim.cells} />
+      </Inline>
+      {sim.stale && (
+        <SectionMessage appearance="warning">
+          <Text>The label changed after these runs. They describe the old scenario; re-run the simulation.</Text>
+        </SectionMessage>
+      )}
+      <DynamicTable {...table} />
+      {sim.traces.length > 0 && (
+        <LineChart title="Simulated speed (mph)" data={traceData(sim.traces, 'speed_mph', label)}
+          xAccessor="t" yAccessor="value" colorAccessor="series" />
+      )}
+      {sim.traces.some((tr) => tr.gap_m) && (
+        <LineChart title="Distance to the stop line (m, below 0 = past the line)" data={traceData(sim.traces, 'gap_m', label)}
+          xAccessor="t" yAccessor="value" colorAccessor="series" />
+      )}
+    </Stack>
+  );
+};
+
+/** Panel on a Defect issue: what failed, and every controller version run on the same scenario variant. */
+const DefectView = ({ data }) => {
+  const table = {
+    head: { cells: ['Controller', 'Result', 'Metrics', 'Run'].map((c) => ({ key: c, content: c })) },
+    rows: data.history.map((h) => ({
+      key: h.runId,
+      cells: [
+        { key: 'v', content: h.version },
+        { key: 's', content: <CheckLozenge status={h.status} /> },
+        { key: 'm', content: h.criteria.map((c) => `${c.metric} ${fmtNum(c.value)} (${c.threshold})`).join(' · ') },
+        { key: 'r', content: <Code>{h.runId}</Code> },
+      ],
+    })),
+  };
+  const traced = data.history.filter((h) => h.trace).map((h) => ({ ...h.trace, version: h.version }));
+  const label = (tr) => `controller ${tr.version}`;
+  return (
+    <Stack space="space.200">
+      <Inline space="space.100" alignBlock="center" shouldWrap>
+        <Heading size="small">{`${data.reqId} · ${data.title}`}</Heading>
+        <Lozenge appearance={data.status === 'resolved' ? 'success' : 'removed'}>
+          {data.status === 'resolved' ? `resolved in ${data.resolvedVersion}` : `open since ${data.openedVersion}`}
+        </Lozenge>
+        <FixtureTag items={data.history} />
+      </Inline>
+      <Text>
+        {`Scenario variant "${data.variantId}" of `}
+        <Link href={`/browse/${data.eventIssue}`}>{`${data.eventIssue} (${data.eventId})`}</Link>
+        {', built from the real drive. Requirement: '}
+        {data.reqIssue ? <Link href={`/browse/${data.reqIssue}`}>{data.reqIssue}</Link> : data.reqId}
+        {`. Controller: ${data.controller}.`}
+      </Text>
+      <Heading size="xsmall">Every run of this scenario variant</Heading>
+      <DynamicTable {...table} />
+      {traced.length > 0 && (
+        <LineChart title="Simulated speed (mph) by controller version" data={traceData(traced, 'speed_mph', label)}
+          xAccessor="t" yAccessor="value" colorAccessor="series" />
+      )}
+      {traced.some((tr) => tr.gap_m) && (
+        <LineChart title="Distance to the stop line (m, below 0 = past the line)" data={traceData(traced, 'gap_m', label)}
+          xAccessor="t" yAccessor="value" colorAccessor="series" />
+      )}
+      <Text size="small">Closes itself when a newer controller version passes this requirement on this variant.</Text>
+    </Stack>
+  );
+};
+
 /** Panel on a requirement issue: the acceptance criteria and the verification matrix. */
 const RequirementView = ({ data }) => {
   const criteriaTable = {
@@ -342,7 +450,13 @@ const RequirementView = ({ data }) => {
           key: 'd',
           content: r.results.filter((c) => c.status !== 'sim').map((c) => c.detail).join('; ') || '—',
         },
-        { key: 's', content: <CheckLozenge status="not_run" /> },
+        {
+          key: 's',
+          content: r.sim
+            ? <CheckLozenge status={r.sim.status} prefix={`v${r.sim.latestVersion} · ${r.sim.cells.filter((c) => c.status === 'pass').length}/${r.sim.cells.length}`} />
+            : <CheckLozenge status="not_run" />,
+          sortValue: r.sim?.status || 'not_run',
+        },
       ],
     })),
   };
@@ -352,7 +466,9 @@ const RequirementView = ({ data }) => {
         <Heading size="small">{`${data.reqId} · ${data.title}`}</Heading>
         <CheckLozenge status="pass" prefix={`real drive ${data.counts.pass || 0}`} />
         <CheckLozenge status="fail" prefix={`real drive ${data.counts.fail || 0}`} />
-        <CheckLozenge status="not_run" prefix="simulation" />
+        <CheckLozenge status="pass" prefix={`simulation ${data.simCounts.pass || 0}`} />
+        <CheckLozenge status="fail" prefix={`simulation ${data.simCounts.fail || 0}`} />
+        <CheckLozenge status="not_run" prefix={`simulation ${data.simCounts.not_run || 0}`} />
       </Inline>
       <Text>{data.text}</Text>
       <Heading size="xsmall">Acceptance criteria</Heading>
@@ -414,6 +530,7 @@ const App = () => {
   }
   if (data.kind === 'drive') return <DriveView data={data} />;
   if (data.kind === 'requirement') return <RequirementView data={data} />;
+  if (data.kind === 'defect') return <DefectView data={data} />;
   return <EventView data={data} reload={load} />;
 };
 

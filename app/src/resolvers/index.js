@@ -8,6 +8,7 @@ import { finishUpdate, importDrive, importEvent, importStatus, openPanels } from
 import {
   eventRequirements, requirementPanel, requirementsOverview, seedRequirements, syncRequirementLinks,
 } from '../requirements';
+import { defectPanel, eventSimulation, ingestRecordedRun, recordedRuns } from '../sim';
 
 const resolver = new Resolver();
 
@@ -59,11 +60,13 @@ resolver.define('getPanel', async ({ context }) => {
   if (!prop) return { kind: 'none' };
   if (prop.kind === 'drive') return { kind: 'drive', session: prop.session, events: await driveOverview(issueKey) };
   if (prop.kind === 'requirement') return { kind: 'requirement', issueKey, ...(await requirementPanel(issueKey, prop)) };
+  if (prop.kind === 'defect') return { kind: 'defect', issueKey, ...(await defectPanel(issueKey, prop)) };
   const event = await loadEvent(prop);
   if (!event) return { kind: 'error', error: `No evidence stored for ${prop.eventId}. Re-import the drive.` };
   // Requirements this event tests (only once a human has confirmed or corrected it), checked on the drive.
   const requirements = await eventRequirements(issueKey, prop, event);
-  return { kind: 'event', issueKey, prop, event, requirements };
+  const simulation = await eventSimulation(prop);
+  return { kind: 'event', issueKey, prop, event, requirements, simulation };
 });
 
 // ---------- the human decision ----------
@@ -190,6 +193,8 @@ resolver.define('openPanels', wrap(openPanels));
 resolver.define('finishUpdate', wrap(finishUpdate));
 resolver.define('seedRequirements', wrap(seedRequirements));
 resolver.define('requirementsOverview', wrap(requirementsOverview));
+resolver.define('recordedRuns', wrap(recordedRuns));
+resolver.define('ingestRecordedRun', wrap(ingestRecordedRun));
 resolver.define('driveOverview', wrap(async ({ projectKey }) => {
   const s = await importStatus({ projectKey });
   return s.epicKey ? { epicKey: s.epicKey, events: await driveOverview(s.epicKey) } : { events: [] };
