@@ -13,6 +13,7 @@ import * as store from './lib/store';
 import { requirementById } from './lib/requirements';
 import { compareVersions, evaluateRun, sameLabel, validateRun } from './lib/simContract';
 import { eventTitle } from './lib/vocab';
+import { syncDriveStatus } from './lifecycle';
 
 const projectOf = (issueKey) => issueKey.split('-')[0];
 const cellKey = (reqId, variantId) => `${reqId}|${variantId}`;
@@ -192,7 +193,13 @@ export async function ingestRun(run, { projectKey, panelKey }) {
   let eventStatus = null;
   if (summary.status === 'pass') eventStatus = await jira.transitionToCategory(eventIssue, 'done');
   if (summary.status === 'fail') eventStatus = await jira.transitionToCategory(eventIssue, 'indeterminate');
-  return { ok: true, runId: run.runId, verdicts: verdicts.map(({ reqId, variantId, status }) => ({ reqId, variantId, status })), defects, eventStatus };
+  let drive = null;
+  try {
+    drive = await syncDriveStatus(session);
+  } catch (err) {
+    console.warn(`drive status for ${session}: ${err.message}`);
+  }
+  return { ok: true, runId: run.runId, verdicts: verdicts.map(({ reqId, variantId, status }) => ({ reqId, variantId, status })), defects, eventStatus, drive };
 }
 
 // ---------- runs waiting to be loaded: bundled (for judges) and uploaded (web trigger) ----------

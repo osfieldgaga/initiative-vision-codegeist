@@ -288,6 +288,15 @@ const App = () => {
       {overview?.events?.length > 0 && (
         <Stack space="space.150">
           <Heading size="medium">{`Review queue · ${(drives || []).find((d) => d.session === queueSession)?.driveSummary || ''}`}</Heading>
+          {overview.progress && (
+            <Stack space="space.050">
+              <Text size="small">{overview.progress.closed
+                ? 'Drive resolved: every event has a decision and every simulation passes.'
+                : `${overview.progress.counts.resolved || 0} of ${overview.progress.counts.total} events resolved; the drive closes when all are.`}</Text>
+              <ProgressBar value={overview.progress.counts.total ? (overview.progress.counts.resolved || 0) / overview.progress.counts.total : 0}
+                ariaLabel="Events resolved" />
+            </Stack>
+          )}
           <Inline space="space.100" shouldWrap>
             {['pending', 'confirmed', 'corrected', 'rejected'].map((s) => (
               <Lozenge key={s} appearance={REVIEW_APPEARANCE[s]}>{`${s}: ${counts[s] || 0}`}</Lozenge>

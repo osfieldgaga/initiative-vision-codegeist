@@ -8,6 +8,7 @@ import { finishUpdate, importDrive, importEvent, importStatus, listDriveStatus }
 import {
   eventRequirements, requirementPanel, requirementsOverview, seedRequirements, syncRequirementLinks,
 } from '../requirements';
+import { driveProgress, eventStage, statusAfterReview, syncDriveStatus } from '../lifecycle';
 import { defectPanel, eventSimulation, ingestRecordedRun, recordedRuns } from '../sim';
 
 const resolver = new Resolver();
@@ -58,7 +59,9 @@ resolver.define('getPanel', async ({ context }) => {
   const issueKey = context.extension.issue.key;
   const prop = await jira.getProperty(issueKey);
   if (!prop) return { kind: 'none' };
-  if (prop.kind === 'drive') return { kind: 'drive', session: prop.session, events: await driveOverview(issueKey) };
+  if (prop.kind === 'drive') {
+    return { kind: 'drive', session: prop.session, events: await driveOverview(issueKey), progress: await driveProgress(prop.session) };
+  }
   if (prop.kind === 'requirement') return { kind: 'requirement', issueKey, ...(await requirementPanel(issueKey, prop)) };
   if (prop.kind === 'defect') return { kind: 'defect', issueKey, ...(await defectPanel(issueKey, prop)) };
   const event = await loadEvent(prop);
@@ -66,19 +69,19 @@ resolver.define('getPanel', async ({ context }) => {
   // Requirements this event tests (only once a human has confirmed or corrected it), checked on the drive.
   const requirements = await eventRequirements(issueKey, prop, event);
   const simulation = await eventSimulation(prop);
-  return { kind: 'event', issueKey, prop, event, requirements, simulation };
+  return { kind: 'event', issueKey, prop, event, requirements, simulation, stage: eventStage(prop) };
 });
 
 // ---------- the human decision ----------
 
-const REVIEW_STATUS = { confirmed: 'indeterminate', corrected: 'indeterminate', rejected: 'done', pending: 'new' };
 const REVIEW_LABELS = ['iv-review-pending', 'iv-review-confirmed', 'iv-review-corrected', 'iv-review-rejected'];
 
 /**
  * decision: 'confirm' | 'correct' | 'reject' | 'reopen'
  * correct needs corrected = { type, detail, side }. note is optional free text.
  * Writes the label to the issue property, swaps the review label, comments who decided what, and moves
- * the issue: Confirm / Correct → In Progress (next: scenario + simulation), Reject → Done, Reopen → To Do.
+ * the issue: Confirm / Correct → In Progress when a simulation-tested requirement applies (next: scenario +
+ * simulation), otherwise Done; Reject → Done; Reopen → To Do. Then the drive's epic closes or reopens to match.
  */
 resolver.define('review', async ({ payload, context }) => {
   const { decision, corrected, note } = payload || {};
@@ -106,7 +109,11 @@ resolver.define('review', async ({ payload, context }) => {
   const review = state === 'pending'
     ? { state, reopenedBy: context.accountId, at: new Date().toISOString() }
     : { state, by: context.accountId, at: new Date().toISOString(), note: note || '' };
-  await jira.setProperty(issueKey, { ...prop, review, label });
+  // A different label makes earlier simulation results describe another scenario: drop the summary flag.
+  const sameAsBefore = JSON.stringify(prop.label || null) === JSON.stringify(label);
+  const next = { ...prop, review, label };
+  if (!sameAsBefore) delete next.sim;
+  await jira.setProperty(issueKey, next);
   await jira.updateLabels(issueKey, [`iv-review-${state}`], REVIEW_LABELS.filter((l) => l !== `iv-review-${state}`));
 
   // The corrected event gets the human's title; the agent's version stays in the comment and the property.
@@ -138,8 +145,14 @@ resolver.define('review', async ({ payload, context }) => {
     console.warn(`requirement links for ${issueKey}: ${err.message}`);
   }
   await jira.addComment(issueKey, lines);
-  const status = await jira.transitionToCategory(issueKey, REVIEW_STATUS[state]);
-  return { ok: true, state, status };
+  const status = await jira.transitionToCategory(issueKey, statusAfterReview(state, label));
+  let drive = null;
+  try {
+    drive = await syncDriveStatus(prop.session);
+  } catch (err) {
+    console.warn(`drive status for ${prop.session}: ${err.message}`);
+  }
+  return { ok: true, state, status, drive };
 });
 
 // ---------- live Nemotron re-check ----------
@@ -197,7 +210,9 @@ resolver.define('recordedRuns', wrap(recordedRuns));
 resolver.define('ingestRecordedRun', wrap(ingestRecordedRun));
 resolver.define('driveOverview', wrap(async ({ projectKey, session }) => {
   const s = await importStatus({ projectKey, session });
-  return s.epicKey ? { epicKey: s.epicKey, events: await driveOverview(s.epicKey) } : { events: [] };
+  return s.epicKey
+    ? { epicKey: s.epicKey, events: await driveOverview(s.epicKey), progress: await driveProgress(session) }
+    : { events: [] };
 }));
 
 export const handler = resolver.getDefinitions();

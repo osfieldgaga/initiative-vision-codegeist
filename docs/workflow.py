@@ -145,7 +145,7 @@ ax.text(19.3, 26.75, "re-run sim with the\nnew controller version", ha="center",
         weight="bold", bbox=dict(fc="white", ec="none", pad=0.6, alpha=0.9), zorder=5)
 
 # 7. Drive closes
-box(10.5, 27.9, "All events on the drive resolved →\nDrive issue closed, Confluence drive\nreport finalised, accuracy updated", 2, "planned", h=1.3, w=3.8)
+box(10.5, 27.9, "All events resolved → drive epic\ncloses (reopens if not) [built];\nConfluence report + accuracy [planned]", 2, "partial", h=1.3, w=3.8)
 arrow((8.7, 16.8), (8.6, 27.7), "Done", GREY, rad=0.3, lpos=0.5, loff=(-1.25, 0))
 arrow((8.65, 22.7), (8.6, 27.9), "Done", GREY, rad=0.3, lpos=0.5, loff=(-0.55, 0))
 

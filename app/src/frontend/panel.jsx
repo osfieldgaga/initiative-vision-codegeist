@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Box, Button, ButtonGroup, Code, DynamicTable, EmptyState, Heading, Image, Inline, Label, LineChart, Link, Lozenge,
-  Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle, ModalTransition, SectionMessage, Select, Spinner,
-  Stack, Strong, Text, TextArea, xcss,
+  Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle, ModalTransition, ProgressBar, SectionMessage, Select,
+  Spinner, Stack, Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, xcss,
 } from '@forge/react';
 import { invoke, view } from '@forge/bridge';
 import { DETAIL_LABELS, EVENT_TYPES, eventTitle } from '../lib/vocab';
@@ -20,6 +20,15 @@ const CHECK_TEXT = { pass: 'pass', fail: 'fail', unknown: 'no data', sim: 'simul
 const CheckLozenge = ({ status, prefix }) => (
   <Lozenge appearance={CHECK_APPEARANCE[status] || 'default'}>{`${prefix ? `${prefix}: ` : ''}${CHECK_TEXT[status] || status}`}</Lozenge>
 );
+
+// Where the event is in its lifecycle (lifecycle.js), shown in the header and on the drive.
+const STAGE_TEXT = {
+  waiting_review: 'waiting for review',
+  waiting_simulation: 'waiting for simulation',
+  failing_simulation: 'simulation failing',
+  resolved: 'resolved',
+};
+const STAGE_APPEARANCE = { waiting_review: 'new', waiting_simulation: 'inprogress', failing_simulation: 'removed', resolved: 'success' };
 
 const frameBox = xcss({ width: '170px' });
 const clipBox = xcss({ width: '320px' });
@@ -136,35 +145,31 @@ const RejectModal = ({ onClose, onSubmit, busy }) => {
   );
 };
 
+/** The human decision: Confirm / Correct / Reject while pending, Reopen afterwards. */
 const ReviewBar = ({ prop, onDecision, busy }) => {
   const [modal, setModal] = useState(null);
   const state = prop.review?.state || 'pending';
   const submit = async (p) => { await onDecision(p); setModal(null); };
   return (
-    <Box xcss={xcss({ padding: 'space.150', backgroundColor: 'color.background.neutral', borderRadius: 'border.radius' })}>
-      <Stack space="space.100">
+    <Box xcss={xcss({ padding: 'space.100', backgroundColor: 'color.background.neutral', borderRadius: 'border.radius' })}>
+      {state === 'pending' ? (
         <Inline space="space.100" alignBlock="center" shouldWrap>
-          <Strong>Human review</Strong>
-          <Lozenge appearance={REVIEW_APPEARANCE[state]} isBold>{REVIEW_TEXT[state]}</Lozenge>
-          {prop.label && state !== 'pending' && (
-            <Text>{`label: ${eventTitle({ ...prop.label, t_start: prop.tStart })}`}</Text>
-          )}
-        </Inline>
-        {state === 'pending' ? (
+          <Strong>Your decision</Strong>
           <ButtonGroup>
             <Button appearance="primary" isDisabled={busy} onClick={() => onDecision({ decision: 'confirm' })}>Confirm</Button>
             <Button isDisabled={busy} onClick={() => setModal('correct')}>Correct…</Button>
             <Button appearance="subtle" isDisabled={busy} onClick={() => setModal('reject')}>Reject…</Button>
-            {busy && <Spinner size="small" />}
           </ButtonGroup>
-        ) : (
-          <Inline space="space.100" alignBlock="center">
-            {prop.review?.note && <Text>{`Note: ${prop.review.note}`}</Text>}
-            <Button appearance="subtle" isDisabled={busy} onClick={() => onDecision({ decision: 'reopen' })}>Reopen review</Button>
-            {busy && <Spinner size="small" />}
-          </Inline>
-        )}
-      </Stack>
+          {busy && <Spinner size="small" />}
+        </Inline>
+      ) : (
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Text>{`Label: ${prop.label ? eventTitle({ ...prop.label, t_start: prop.tStart }) : 'false alarm'}`}</Text>
+          {prop.review?.note && <Text size="small">{`· Note: ${prop.review.note}`}</Text>}
+          <Button appearance="subtle" spacing="compact" isDisabled={busy} onClick={() => onDecision({ decision: 'reopen' })}>Reopen review</Button>
+          {busy && <Spinner size="small" />}
+        </Inline>
+      )}
       <ModalTransition>
         {modal === 'correct' && (
           <CorrectModal agent={{ ...prop.agent, t_start: prop.tStart }} busy={busy}
@@ -173,6 +178,35 @@ const ReviewBar = ({ prop, onDecision, busy }) => {
         {modal === 'reject' && <RejectModal busy={busy} onClose={() => setModal(null)} onSubmit={submit} />}
       </ModalTransition>
     </Box>
+  );
+};
+
+/** Key frames; the caption under each opens the frame full-size. */
+const KeyFrames = ({ frames }) => {
+  const [open, setOpen] = useState(null);
+  if (!frames.length) return <Text>The agent cited no frames for this event.</Text>;
+  return (
+    <>
+      <Inline space="space.100" shouldWrap>
+        {frames.map((f) => (
+          <Box key={f.seq} xcss={frameBox}>
+            {f.data_uri ? <Image src={f.data_uri} alt={`Frame ${f.seq}`} /> : <Text>missing</Text>}
+            <Button appearance="subtle" spacing="compact" isDisabled={!f.data_uri} onClick={() => setOpen(f)}>
+              {`#${f.seq} · ${Number(f.t_s).toFixed(2)} s · enlarge`}
+            </Button>
+          </Box>
+        ))}
+      </Inline>
+      <ModalTransition>
+        {open && (
+          <Modal onClose={() => setOpen(null)} width="x-large">
+            <ModalHeader><ModalTitle>{`Frame #${open.seq} · ${Number(open.t_s).toFixed(2)} s · ${open.file}`}</ModalTitle></ModalHeader>
+            <ModalBody><Image src={open.data_uri} alt={`Frame ${open.seq}, full size`} /></ModalBody>
+            <ModalFooter><Button onClick={() => setOpen(null)}>Close</Button></ModalFooter>
+          </Modal>
+        )}
+      </ModalTransition>
+    </>
   );
 };
 
@@ -198,85 +232,96 @@ const EventView = ({ data, reload }) => {
     setRechecking(false);
   };
 
+  const state = prop.review?.state || 'pending';
+  const title = eventTitle({ ...(prop.label || prop.agent), t_start: prop.tStart });
   return (
-    <Stack space="space.200">
+    <Stack space="space.150">
+      {/* Compact header: what the event is, and where it stands. */}
+      <Inline space="space.100" alignBlock="center" shouldWrap>
+        <Heading size="small">{title}</Heading>
+        <Lozenge appearance={STAGE_APPEARANCE[data.stage] || 'default'} isBold>{STAGE_TEXT[data.stage] || data.stage}</Lozenge>
+        <Lozenge appearance={REVIEW_APPEARANCE[state]}>{REVIEW_TEXT[state]}</Lozenge>
+        <Lozenge appearance={AGENT_APPEARANCE[e.verdict] || 'default'}>{`agent: ${e.verdict}`}</Lozenge>
+        <Lozenge>{`validator: ${e.validation}`}</Lozenge>
+        <Text size="small">{`${e.t_start.toFixed(1)}–${e.t_end.toFixed(1)} s · ${e.id}`}</Text>
+      </Inline>
+      {prop.label && (prop.label.type !== prop.agent.type || prop.label.detail !== prop.agent.detail || prop.label.side !== prop.agent.side) && (
+        <Text size="small">{`The agent said: ${eventTitle({ ...prop.agent, t_start: prop.tStart })}`}</Text>
+      )}
       <ReviewBar prop={prop} onDecision={decide} busy={busy} />
       {error && <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage>}
 
-      <Inline space="space.100" alignBlock="center" shouldWrap>
-        <Heading size="small">{eventTitle({ ...prop.agent, t_start: prop.tStart })}</Heading>
-        <Lozenge appearance={AGENT_APPEARANCE[e.verdict] || 'default'}>{`agent: ${e.verdict}`}</Lozenge>
-        <Lozenge>{`validator: ${e.validation}`}</Lozenge>
-        <Text size="small">{`${e.t_start.toFixed(2)}–${e.t_end.toFixed(2)} s · ${e.id}`}</Text>
-      </Inline>
-      <Text>{e.reason}</Text>
-      <Text><Strong>Why the rules flagged it: </Strong>{e.candidate?.rule}</Text>
+      <Tabs id="iv-event-tabs">
+        <TabList>
+          <Tab>Evidence</Tab>
+          <Tab>{`Requirements & simulation${data.simulation ? ` (${data.simulation.status})` : ''}`}</Tab>
+          <Tab>Agent reasoning</Tab>
+        </TabList>
 
-      <RequirementsTested prop={prop} requirements={data.requirements || []} />
-      <SimulationSection prop={prop} sim={data.simulation} />
-
-      {e.clip && (
-        <Stack space="space.050">
-          <Heading size="xsmall">{`Clip ${e.clip.t0.toFixed(1)}–${e.clip.t1.toFixed(1)} s`}</Heading>
-          <Inline space="space.200" alignBlock="start" shouldWrap>
-            {e.clip.preview && (
-              <Box xcss={clipBox}>
-                <Image src={e.clip.preview} alt={`Clip of ${e.id}, looping`} />
-              </Box>
+        <TabPanel>
+          <Stack space="space.150">
+            {e.clip && (
+              <Inline space="space.200" alignBlock="start" shouldWrap>
+                {e.clip.preview && (
+                  <Box xcss={clipBox}>
+                    <Image src={e.clip.preview} alt={`Clip of ${e.id}, looping`} />
+                  </Box>
+                )}
+                <Stack space="space.050">
+                  <Strong>{`Clip ${e.clip.t0.toFixed(1)}–${e.clip.t1.toFixed(1)} s`}</Strong>
+                  <Text size="small">
+                    Loops. Burned in: time, speed, steering (L/R), brake and blinker; a red border marks the event.
+                  </Text>
+                  {e.clip.attachment && (
+                    <Link href={`/secure/attachment/${e.clip.attachment.id}/${encodeURIComponent(e.clip.attachment.filename)}`} openNewTab>
+                      Full-quality video (pause, scrub, full screen)
+                    </Link>
+                  )}
+                </Stack>
+              </Inline>
             )}
-            <Stack space="space.050">
-              <Text size="small">
-                Loops automatically. Burned in: time, speed, steering (L/R), brake and blinker. A red border
-                marks the frames inside the event.
-              </Text>
-              {e.clip.attachment && (
-                <Link href={`/secure/attachment/${e.clip.attachment.id}/${encodeURIComponent(e.clip.attachment.filename)}`} openNewTab>
-                  Open the full-quality video (15 fps: pause, scrub, full screen)
-                </Link>
-              )}
-            </Stack>
-          </Inline>
-        </Stack>
-      )}
+            <KeyFrames frames={e.frames} />
+            <LineChart title="Speed and brake (±5 s)" data={speedData(e.can_window)}
+              xAccessor="t" yAccessor="value" colorAccessor="series" />
+            <LineChart title="Steering wheel and blinker (±5 s)" data={steeringData(e.can_window)}
+              xAccessor="t" yAccessor="value" colorAccessor="series" />
+          </Stack>
+        </TabPanel>
 
-      <Heading size="xsmall">Key frames</Heading>
-      {e.frames.length ? (
-        <Inline space="space.100" shouldWrap>
-          {e.frames.map((f) => (
-            <Box key={f.seq} xcss={frameBox}>
-              {f.data_uri ? <Image src={f.data_uri} alt={`Frame ${f.seq}`} /> : <Text>missing</Text>}
-              <Text size="small">{`#${f.seq} · ${Number(f.t_s).toFixed(2)} s`}</Text>
-            </Box>
-          ))}
-        </Inline>
-      ) : <Text>The agent cited no frames for this event.</Text>}
+        <TabPanel>
+          <Stack space="space.200">
+            <RequirementsTested prop={prop} requirements={data.requirements || []} />
+            <SimulationSection prop={prop} sim={data.simulation} />
+          </Stack>
+        </TabPanel>
 
-      <LineChart title="Speed and brake around the event (±5 s)" data={speedData(e.can_window)}
-        xAccessor="t" yAccessor="value" colorAccessor="series" />
-      <LineChart title="Steering wheel and blinker around the event (±5 s)" data={steeringData(e.can_window)}
-        xAccessor="t" yAccessor="value" colorAccessor="series" />
-
-      <Heading size="xsmall">Claims, each checked against the data by the validator</Heading>
-      {e.claims?.length ? <DynamicTable {...claimsTable(e.claims)} /> : <Text>No claims.</Text>}
-
-      <Heading size="xsmall">Frames checked by the vision model</Heading>
-      {e.frames_checked?.length ? e.frames_checked.map((fc, i) => (
-        <Text key={i}>{`${fc.question} → ${fc.answer} (recorded)`}</Text>
-      )) : <Text>None.</Text>}
-      {e.frames_checked?.length > 0 && (
-        <Inline space="space.100" alignBlock="center">
-          <Button onClick={runRecheck} isDisabled={rechecking}>
-            {rechecking ? 'Asking Nemotron VL…' : 'Re-check live with Nemotron VL'}
-          </Button>
-        </Inline>
-      )}
-      {recheck?.error && <SectionMessage appearance="warning"><Text>{recheck.error}</Text></SectionMessage>}
-      {recheck && !recheck.error && (
-        <SectionMessage appearance="information" title="Live answer">
-          <Text>{recheck.live}</Text>
-          <Text size="small">{`${recheck.model} · ${recheck.tokens ?? '?'} tokens · ${recheck.seconds.toFixed(1)} s`}</Text>
-        </SectionMessage>
-      )}
+        <TabPanel>
+          <Stack space="space.150">
+            <Text>{e.reason}</Text>
+            <Text><Strong>Why the rules flagged it: </Strong>{e.candidate?.rule}</Text>
+            <Heading size="xsmall">Claims, each checked against the data by the validator</Heading>
+            {e.claims?.length ? <DynamicTable {...claimsTable(e.claims)} /> : <Text>No claims.</Text>}
+            <Heading size="xsmall">Frames checked by the vision model</Heading>
+            {e.frames_checked?.length ? e.frames_checked.map((fc, i) => (
+              <Text key={i}>{`${fc.question} → ${fc.answer} (recorded)`}</Text>
+            )) : <Text>None.</Text>}
+            {e.frames_checked?.length > 0 && (
+              <Inline>
+                <Button onClick={runRecheck} isDisabled={rechecking}>
+                  {rechecking ? 'Asking Nemotron VL…' : 'Re-check live with Nemotron VL'}
+                </Button>
+              </Inline>
+            )}
+            {recheck?.error && <SectionMessage appearance="warning"><Text>{recheck.error}</Text></SectionMessage>}
+            {recheck && !recheck.error && (
+              <SectionMessage appearance="information" title="Live answer">
+                <Text>{recheck.live}</Text>
+                <Text size="small">{`${recheck.model} · ${recheck.tokens ?? '?'} tokens · ${recheck.seconds.toFixed(1)} s`}</Text>
+              </SectionMessage>
+            )}
+          </Stack>
+        </TabPanel>
+      </Tabs>
       <Text size="small">{`Drive ${prop.session} · privacy copy (faces and plates blurred, no GPS, no VIN)`}</Text>
     </Stack>
   );
@@ -490,10 +535,29 @@ const RequirementView = ({ data }) => {
   );
 };
 
+/** Panel on the drive's epic: progress toward closing it, and every event. */
 const DriveView = ({ data }) => {
   const counts = data.events.reduce((m, e) => ({ ...m, [e.review]: (m[e.review] || 0) + 1 }), {});
+  const pr = data.progress?.counts || {};
+  const resolved = pr.resolved || 0;
   return (
     <Stack space="space.150">
+      {data.progress && (
+        <Stack space="space.050">
+          <Inline space="space.100" alignBlock="center" shouldWrap>
+            <Strong>{data.progress.closed ? 'Drive resolved' : `${resolved} of ${pr.total} events resolved`}</Strong>
+            {['waiting_review', 'waiting_simulation', 'failing_simulation'].map((k) => (pr[k]
+              ? <Lozenge key={k} appearance={STAGE_APPEARANCE[k]}>{`${STAGE_TEXT[k]}: ${pr[k]}`}</Lozenge>
+              : null))}
+          </Inline>
+          <ProgressBar value={pr.total ? resolved / pr.total : 0} ariaLabel="Events resolved"
+            appearance={data.progress.closed ? 'success' : 'default'} />
+          <Text size="small">
+            The drive closes by itself once every event is rejected, or confirmed or corrected with its simulation
+            passing (events with no simulation-tested requirement are resolved by the human decision alone).
+          </Text>
+        </Stack>
+      )}
       <Inline space="space.100" shouldWrap>
         {['pending', 'confirmed', 'corrected', 'rejected'].map((s) => (
           <Lozenge key={s} appearance={REVIEW_APPEARANCE[s]}>{`${REVIEW_TEXT[s]}: ${counts[s] || 0}`}</Lozenge>
@@ -510,6 +574,7 @@ const DriveView = ({ data }) => {
             { key: 's', content: e.status },
           ],
         }))}
+        rowsPerPage={20}
       />
     </Stack>
   );
