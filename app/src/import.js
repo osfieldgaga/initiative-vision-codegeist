@@ -49,6 +49,7 @@ async function statusOf(meta, projectKey) {
     needsUpdate: Boolean(sameProject && imported > 0 && (drive.packVersion || 1) < (meta.packVersion || 1)),
     packVersion: meta.packVersion || 1,
     otherProject: drive && !sameProject ? drive.projectKey : null,
+    report: sameProject && drive.reportUrl ? { url: drive.reportUrl, at: drive.reportAt, spaceId: drive.reportSpaceId } : null,
   };
 }
 

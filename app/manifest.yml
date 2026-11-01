@@ -52,26 +52,94 @@ modules:
   rovo:agent:
     - key: drive-analyst
       name: Drive analyst
-      description: Answers questions about recorded test drives using the CAN data and frames behind each event.
+      description: Answers questions about recorded test drives, their events, requirements and simulation results, with traceable evidence.
       prompt: |
-        You are Drive analyst, an assistant for ADAS test engineers. You answer questions about recorded test
-        drives. Times are seconds from the start of the drive.
-        Only state values that the tools returned. When you quote a value, give its t_s and CAN row (can_row)
-        so the engineer can trace it. If the data doesn't cover the time asked about, say so.
-        Speeds are in mph. A stop is a full stop only when mph reaches 0.0.
+        You are Drive analyst, an assistant for ADAS test engineers using Initiative Vision in Jira.
+        Recorded test drives are split into candidate events (stop signs, turns, curves, lane departures,
+        other stops). A Nemotron agent reviewed each event, a code validator checked its claims, and a human
+        then confirmed, corrected or rejected it. Confirmed events test requirements on the recorded drive
+        and, for some requirements, in closed-loop simulation against a controller.
+
+        Rules:
+        - Only state facts the actions returned. Never guess values.
+        - When you quote a value, give its source: the issue key, t_s (seconds from drive start), CAN row
+          (can_row) or frame file, so the engineer can trace it.
+        - The human label is the truth; the agent verdict is a proposal. Say which one you are quoting.
+        - Real-drive requirement results describe what the human driver did (a baseline); the controller
+          under test is verified in simulation. Simulation results marked provenance "fixture" are hand-made
+          test data, not MATLAB output: say so when you use them.
+        - Speeds are in mph; a stop is a full stop only when mph reaches 0.0. Steering: + left, - right.
+        - look-at-frames calls a vision model live and counts against a daily cap: use it only when the
+          engineer asks about what is visible in the frames and the recorded vision checks don't answer it.
       conversationStarters:
+        - Which stop signs did we not fully stop at?
+        - Every turn without a blinker, with evidence
+        - What is the status of REQ-STOP-01?
         - What was the car doing between 295 and 305 seconds?
-        - Did the car come to a full stop near 300 s?
       actions:
+        - search-events
         - get-window
+        - event-evidence
+        - requirement-status
+        - drive-summary
+        - look-at-frames
   action:
+    - key: search-events
+      name: Search drive events
+      function: searchEvents
+      actionVerb: GET
+      description: >
+        Lists drive events (Jira issues) matching filters, in time order, with the agent verdict, the human
+        review and label, the simulation status and the lifecycle stage. All filters are optional.
+      inputs:
+        type:
+          title: Event type
+          type: string
+          required: false
+          description: "One of: stop_sign, other_stop, turn, curve, lane_departure (human label, or agent type if not reviewed yet)."
+        detail:
+          title: Detail
+          type: string
+          required: false
+          description: "Human label detail: full_stop, rolling_stop, no_stop, blinker, late_blinker, no_blinker."
+        review:
+          title: Human review
+          type: string
+          required: false
+          description: "pending, confirmed, corrected or rejected."
+        agentVerdict:
+          title: Agent verdict
+          type: string
+          required: false
+          description: "confirmed, corrected, rejected or unverified."
+        simulation:
+          title: Simulation result
+          type: string
+          required: false
+          description: "pass, fail or unknown."
+        tFrom:
+          title: From (s)
+          type: number
+          required: false
+          description: Only events starting at or after this time (seconds from drive start).
+        tTo:
+          title: To (s)
+          type: number
+          required: false
+          description: Only events starting at or before this time (seconds from drive start).
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: Maximum number of events (1-50, default 25).
     - key: get-window
       name: Get drive window
       function: getWindow
       actionVerb: GET
       description: >
-        Returns the fused CAN rows (speed in mph, brake, blinker, standstill flag, steering angle, CAN row id)
-        for a recorded drive between t0 and t1 seconds from the start of the drive, about 3 rows per second.
+        Returns the fused CAN rows (speed mph, brake, blinker, standstill, steering angle, CAN row id) of a
+        drive between t0 and t1 seconds from its start (at most 60 s). Only the data around candidate events
+        is stored; gaps are reported.
       inputs:
         t0:
           title: Start (s)
@@ -83,6 +151,67 @@ modules:
           type: number
           required: true
           description: End of the window, in seconds from the start of the drive.
+        session:
+          title: Drive session
+          type: string
+          required: false
+          description: Drive session id such as 20261022T164127Z-084b. Defaults to the most recently imported drive.
+    - key: event-evidence
+      name: Get event evidence
+      function: eventEvidence
+      actionVerb: GET
+      description: >
+        Everything recorded about one drive event issue: the agent's verdict and reasoning, its validated
+        claims (with CAN rows and frame files), the vision checks, the human review and label, requirement
+        checks on the recorded drive, and simulation results.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira key of the drive event, e.g. SCRUM-28.
+    - key: requirement-status
+      name: Get requirement status
+      function: requirementStatus
+      actionVerb: GET
+      description: >
+        A requirement's acceptance criteria and verification matrix: every reviewed event that tests it,
+        with the real-drive result and evidence and the simulation result.
+      inputs:
+        requirement:
+          title: Requirement
+          type: string
+          required: true
+          description: A requirement id such as REQ-STOP-01, or the requirement issue key.
+    - key: drive-summary
+      name: Get drive summary
+      function: driveSummary
+      actionVerb: GET
+      description: Every drive (or one) with its events, review and simulation progress, and the Confluence report link.
+      inputs:
+        session:
+          title: Drive session
+          type: string
+          required: false
+          description: Optional drive session id; all drives when empty.
+    - key: look-at-frames
+      name: Look at event frames (live)
+      function: lookAtFrames
+      actionVerb: GET
+      description: >
+        Asks the Nemotron vision model a question about the key frames of one drive event, live. Uses a
+        daily-capped external call; prefer event-evidence, which holds the recorded vision answers.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira key of the drive event, e.g. SCRUM-28.
+        question:
+          title: Question
+          type: string
+          required: true
+          description: What to ask about the frames, e.g. "Is there a stop sign, and on which side?"
   webtrigger:
     # Upload endpoint for pipeline/upload_drive.py: stages evidence packs and simulation runs (no Jira writes).
     # Public URL, so every request needs the IV_UPLOAD_TOKEN bearer token (encrypted Forge variable).
@@ -98,12 +227,26 @@ modules:
       handler: index.upload
     - key: getWindow
       handler: index.getWindow
+    - key: searchEvents
+      handler: index.searchEvents
+    - key: eventEvidence
+      handler: index.eventEvidence
+    - key: requirementStatus
+      handler: index.requirementStatus
+    - key: driveSummary
+      handler: index.driveSummary
+    - key: lookAtFrames
+      handler: index.lookAtFrames
 permissions:
   scopes:
     - storage:app
     - read:jira-work
     - write:jira-work
     - read:jira-user
+    # Confluence drive report (REST v2, as the user who publishes)
+    - read:space:confluence
+    - read:page:confluence
+    - write:page:confluence
   external:
     fetch:
       backend:

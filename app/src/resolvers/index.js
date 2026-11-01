@@ -9,6 +9,8 @@ import {
   eventRequirements, requirementPanel, requirementsOverview, seedRequirements, syncRequirementLinks,
 } from '../requirements';
 import { driveProgress, eventStage, statusAfterReview, syncDriveStatus } from '../lifecycle';
+import { listSpaces, publishReport } from '../report';
+import * as rovoTools from '../rovo';
 import { defectPanel, eventSimulation, ingestRecordedRun, recordedRuns } from '../sim';
 
 const resolver = new Resolver();
@@ -207,6 +209,26 @@ resolver.define('finishUpdate', wrap(finishUpdate));
 resolver.define('seedRequirements', wrap(seedRequirements));
 resolver.define('requirementsOverview', wrap(requirementsOverview));
 resolver.define('recordedRuns', wrap(recordedRuns));
+resolver.define('listSpaces', wrap(listSpaces));
+
+// The Rovo agent's tools, callable from the project page too: lets people without Rovo (and judges) see
+// exactly what the agent gets back. Same functions, same user permissions (asUser).
+const AGENT_TOOLS = {
+  'search-events': rovoTools.searchEvents,
+  'get-window': rovoTools.getWindow,
+  'event-evidence': rovoTools.eventEvidence,
+  'requirement-status': rovoTools.requirementStatus,
+  'drive-summary': rovoTools.driveSummary,
+  'look-at-frames': rovoTools.lookAtFrames,
+};
+resolver.define('runAgentTool', wrap(async ({ tool, input }) => {
+  const fn = AGENT_TOOLS[tool];
+  if (!fn) return { error: `Unknown tool ${tool}.` };
+  const started = Date.now();
+  const output = await fn(input || {});
+  return { tool, output, ms: Date.now() - started };
+}));
+resolver.define('publishReport', wrap(publishReport));
 resolver.define('ingestRecordedRun', wrap(ingestRecordedRun));
 resolver.define('driveOverview', wrap(async ({ projectKey, session }) => {
   const s = await importStatus({ projectKey, session });

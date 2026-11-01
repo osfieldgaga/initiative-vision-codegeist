@@ -35,7 +35,7 @@ export function eventStage(prop) {
 }
 
 /** The event issues of a drive with their properties (in batches of 100 keys). */
-async function driveEvents(session, drive) {
+export async function driveEvents(session, drive) {
   const keys = [];
   for (const id of drive.eventIds || []) {
     const k = await store.getIssueKey(session, id);

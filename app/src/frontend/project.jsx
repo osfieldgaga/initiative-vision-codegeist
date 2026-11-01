@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Box, Button, DynamicTable, Heading, Inline, Link, Lozenge, ProgressBar, SectionMessage, Spinner, Stack,
-  Strong, Text, xcss,
+  Box, Button, CodeBlock, DynamicTable, Heading, Inline, Label, Link, Lozenge, ProgressBar, SectionMessage, Select, Spinner, Stack,
+  Strong, Text, Textfield, xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
@@ -44,6 +44,23 @@ const DriveCard = ({ status, onChanged, onShowQueue, showingQueue }) => {
       if (f?.error) setError(f.error);
     }
     setProgress(null);
+    await onChanged();
+  };
+
+  // Confluence drive report: pick a space once, then publish (creates the page, later refreshes it).
+  const [spaces, setSpaces] = useState(null);
+  const [spaceId, setSpaceId] = useState(status.report?.spaceId || null);
+  const [publishing, setPublishing] = useState(false);
+  const [published, setPublished] = useState(null);
+  const loadSpaces = async () => {
+    const r = await invoke('listSpaces');
+    if (r?.error) setError(r.error); else setSpaces(r.spaces);
+  };
+  const publish = async () => {
+    setPublishing(true); setError(null);
+    const r = await invoke('publishReport', { session, spaceId });
+    if (r?.error) setError(r.error); else setPublished(r);
+    setPublishing(false);
     await onChanged();
   };
 
@@ -91,6 +108,87 @@ const DriveCard = ({ status, onChanged, onShowQueue, showingQueue }) => {
             {status.epicKey && !showingQueue && <Button appearance="subtle" onClick={onShowQueue}>Show review queue</Button>}
           </Inline>
         )}
+        {status.epicKey && (
+          <Stack space="space.100">
+            <Inline space="space.100" alignBlock="center" shouldWrap>
+              <Strong>Confluence report</Strong>
+              {status.report?.url && <Link href={status.report.url} openNewTab>{`Open (published ${status.report.at} UTC)`}</Link>}
+              {!spaces && <Button appearance="subtle" onClick={loadSpaces}>{status.report ? 'Refresh report…' : 'Publish report…'}</Button>}
+            </Inline>
+            {spaces && (
+              <Inline space="space.100" alignBlock="end" shouldWrap>
+                <Box xcss={xcss({ width: '280px' })}>
+                  <Label labelFor={`space-${session}`}>Space</Label>
+                  <Select id={`space-${session}`}
+                    options={spaces.map((sp) => ({ value: sp.id, label: `${sp.name} (${sp.key})` }))}
+                    value={spaces.filter((sp) => sp.id === spaceId).map((sp) => ({ value: sp.id, label: `${sp.name} (${sp.key})` }))[0]}
+                    onChange={(o) => setSpaceId(o.value)} />
+                </Box>
+                <Button appearance="primary" onClick={publish} isDisabled={!spaceId || publishing}>
+                  {publishing ? 'Publishing…' : 'Publish to Confluence'}
+                </Button>
+              </Inline>
+            )}
+            {published && <Text size="small">{`Published version ${published.version} with ${published.events} events.`}</Text>}
+          </Stack>
+        )}
+      </Stack>
+    </Box>
+  );
+};
+
+// The Rovo "Drive analyst" tools with their inputs, for the try-it card (same as the manifest actions).
+const AGENT_TOOLS = [
+  { key: 'search-events', label: 'Search drive events', inputs: ['type', 'detail', 'review', 'agentVerdict', 'simulation', 'tFrom', 'tTo', 'limit'] },
+  { key: 'get-window', label: 'Get drive window', inputs: ['t0', 't1', 'session'] },
+  { key: 'event-evidence', label: 'Get event evidence', inputs: ['issueKey'] },
+  { key: 'requirement-status', label: 'Get requirement status', inputs: ['requirement'] },
+  { key: 'drive-summary', label: 'Get drive summary', inputs: ['session'] },
+  { key: 'look-at-frames', label: 'Look at event frames (live, capped)', inputs: ['issueKey', 'question'] },
+];
+const NUMERIC = ['tFrom', 'tTo', 'limit', 't0', 't1'];
+
+/** Try the agent's tools without Rovo: pick one, fill its inputs, see the JSON the agent would get. */
+const AgentTools = () => {
+  const [tool, setTool] = useState(AGENT_TOOLS[0]);
+  const [input, setInput] = useState({});
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    const clean = Object.fromEntries(Object.entries(input)
+      .filter(([k, v]) => tool.inputs.includes(k) && v !== '')
+      .map(([k, v]) => [k, NUMERIC.includes(k) ? Number(v) : v]));
+    setResult(await invoke('runAgentTool', { tool: tool.key, input: clean }));
+    setBusy(false);
+  };
+  return (
+    <Box xcss={card}>
+      <Stack space="space.150">
+        <Heading size="small">Drive analyst tools</Heading>
+        <Text size="small">
+          The Rovo agent "Drive analyst" answers with these tools. Try them here without Rovo: the output is
+          exactly what the agent receives. Only "look at frames" calls Nemotron live (daily cap); the rest
+          read Jira and app storage.
+        </Text>
+        <Box xcss={xcss({ width: '320px' })}>
+          <Select options={AGENT_TOOLS.map((t) => ({ value: t.key, label: t.label }))}
+            value={{ value: tool.key, label: tool.label }}
+            onChange={(o) => { setTool(AGENT_TOOLS.find((t) => t.key === o.value)); setResult(null); }} />
+        </Box>
+        <Inline space="space.100" shouldWrap>
+          {tool.inputs.map((name) => (
+            <Box key={`${tool.key}-${name}`} xcss={xcss({ width: name === 'question' ? '420px' : '150px' })}>
+              <Label labelFor={`in-${name}`}>{name}</Label>
+              <Textfield id={`in-${name}`} value={input[name] || ''} onChange={(e) => setInput({ ...input, [name]: e.target.value })} />
+            </Box>
+          ))}
+        </Inline>
+        <Inline><Button onClick={run} isDisabled={busy}>{busy ? 'Running…' : 'Run tool'}</Button></Inline>
+        {result && (
+          <CodeBlock language="json" text={JSON.stringify(result.error ? { error: result.error } : result.output, null, 2).slice(0, 20000)} />
+        )}
+        {result?.ms !== undefined && <Text size="small">{`${result.ms} ms`}</Text>}
       </Stack>
     </Box>
   );
@@ -284,6 +382,8 @@ const App = () => {
           </Stack>
         </Box>
       )}
+
+      <AgentTools />
 
       {overview?.events?.length > 0 && (
         <Stack space="space.150">
