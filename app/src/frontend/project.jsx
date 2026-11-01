@@ -9,10 +9,97 @@ const REVIEW_APPEARANCE = { pending: 'new', confirmed: 'success', corrected: 'mo
 const AGENT_APPEARANCE = { confirmed: 'success', corrected: 'moved', rejected: 'removed', unverified: 'default' };
 const card = xcss({ padding: 'space.200', borderRadius: 'border.radius', backgroundColor: 'color.background.neutral' });
 
-const App = () => {
-  const [status, setStatus] = useState(null);
-  const [overview, setOverview] = useState(null);
+/**
+ * One drive (the bundled sample or an upload) with its own import, resume and "Update evidence" actions.
+ * Every resolver call carries the drive's session.
+ */
+const DriveCard = ({ status, onChanged, onShowQueue, showingQueue }) => {
   const [progress, setProgress] = useState(null); // { done, total, current }
+  const [error, setError] = useState(null);
+  const { session } = status;
+  const complete = status.imported === status.total;
+
+  const runEvents = async (verb) => {
+    for (let i = 0; i < status.total; i += 1) {
+      setProgress({ done: i, total: status.total, current: `${verb} event ${i + 1} of ${status.total}…` });
+      const r = await invoke('importEvent', { session, index: i });
+      if (r?.error) { setError(`Event ${i + 1}: ${r.error}`); return false; }
+    }
+    return true;
+  };
+  const runImport = async () => {
+    setError(null);
+    setProgress({ done: 0, total: status.total, current: 'Creating the drive epic…' });
+    const d = await invoke('importDrive', { session });
+    if (d?.error) setError(d.error); else await runEvents('Importing');
+    setProgress(null);
+    await onChanged();
+  };
+  // The issues exist but came from an older evidence pack: re-run every event to add the new evidence
+  // (clips, attachments). No issues are created and review decisions are left alone.
+  const runUpdate = async () => {
+    setError(null);
+    if (await runEvents('Updating evidence for')) {
+      const f = await invoke('finishUpdate', { session });
+      if (f?.error) setError(f.error);
+    }
+    setProgress(null);
+    await onChanged();
+  };
+
+  const isSample = status.origin === 'sample';
+  return (
+    <Box xcss={card}>
+      <Stack space="space.150">
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Heading size="small">{isSample ? 'Sample drive' : 'Uploaded drive'}</Heading>
+          <Lozenge appearance="success">privacy copy</Lozenge>
+          {!status.complete && <Lozenge appearance="moved">upload in progress</Lozenge>}
+          {complete && <Lozenge appearance="inprogress">imported</Lozenge>}
+        </Inline>
+        <Text><Strong>{status.driveSummary}</Strong>{` · session ${session}`}</Text>
+        <Text size="small">
+          {isSample
+            ? 'Recorded on a Raspberry Pi in a 2014 Chevy Malibu. Faces and number plates blurred, no GPS, no VIN.'
+            : `${status.source}${status.uploadedAt ? ` · uploaded ${status.uploadedAt.slice(0, 16).replace('T', ' ')} UTC` : ''}`}
+        </Text>
+        {error && <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage>}
+        {status.otherProject && (
+          <SectionMessage appearance="warning">
+            <Text>{`This drive was already imported into project ${status.otherProject}. Importing here creates a second copy.`}</Text>
+          </SectionMessage>
+        )}
+        {status.needsUpdate && !progress && (
+          <SectionMessage appearance="information" title="New evidence available">
+            <Text>
+              {`A newer evidence pack is available for this drive (e.g. 3–5 s clips). Update the ${status.imported} imported issues; review decisions stay as they are.`}
+            </Text>
+            <Button onClick={runUpdate}>Update evidence</Button>
+          </SectionMessage>
+        )}
+        {progress ? (
+          <Stack space="space.100">
+            <ProgressBar value={progress.done / progress.total} ariaLabel="Import progress" />
+            <Text size="small">{progress.current}</Text>
+          </Stack>
+        ) : (
+          <Inline space="space.150" alignBlock="center" shouldWrap>
+            <Button appearance="primary" onClick={runImport} isDisabled={complete || !status.complete}>
+              {status.imported === 0 ? 'Import drive' : complete ? 'Imported' : `Resume import (${status.imported}/${status.total})`}
+            </Button>
+            {status.epicKey && <Link href={`/browse/${status.epicKey}`}>{`Open drive ${status.epicKey}`}</Link>}
+            {status.epicKey && !showingQueue && <Button appearance="subtle" onClick={onShowQueue}>Show review queue</Button>}
+          </Inline>
+        )}
+      </Stack>
+    </Box>
+  );
+};
+
+const App = () => {
+  const [drives, setDrives] = useState(null);   // every drive with its import status
+  const [queueSession, setQueueSession] = useState(null); // whose review queue is shown
+  const [overview, setOverview] = useState(null);
   const [error, setError] = useState(null);
   const [reqs, setReqs] = useState(null);
   const [seeding, setSeeding] = useState(false);
@@ -40,9 +127,8 @@ const App = () => {
   const loadRecordedRuns = async () => {
     setSimBusy(true); setError(null);
     const log = [];
-    for (let i = 0; i < sim.runs.length; i += 1) {
-      const r = await invoke('ingestRecordedRun', { index: i });
-      const run = sim.runs[i];
+    for (const run of sim.runs.filter((x) => !x.ingested)) {
+      const r = await invoke('ingestRecordedRun', { runId: run.runId });
       let text;
       if (r?.error) text = `${run.runId}: ${r.error}`;
       else if (!r.ok) text = `${run.runId}: refused: ${r.errors.join('; ')}`;
@@ -60,52 +146,25 @@ const App = () => {
     setSimBusy(false);
   };
 
+  const loadQueue = async (session) => {
+    setQueueSession(session);
+    const o = await invoke('driveOverview', { session });
+    if (o?.error) setError(o.error); else setOverview(o);
+  };
+
   const refresh = async () => {
     loadRequirements();
     loadSim();
-    const s = await invoke('importStatus');
-    if (s?.error) { setError(s.error); return; }
-    setStatus(s);
-    if (s.epicKey) {
-      await invoke('openPanels'); // one-time backfill, a no-op after the first run
-      const o = await invoke('driveOverview');
-      if (o?.error) setError(o.error); else setOverview(o);
-    }
+    const d = await invoke('listDrives');
+    if (d?.error) { setError(d.error); return; }
+    setDrives(d.drives);
+    const current = d.drives.find((x) => x.session === queueSession && x.epicKey) || d.drives.find((x) => x.epicKey);
+    if (current) await loadQueue(current.session);
   };
   useEffect(() => { refresh(); }, []);
 
-  const runImport = async () => {
-    setError(null);
-    setProgress({ done: 0, total: status.total, current: 'Creating the drive epic…' });
-    const d = await invoke('importDrive');
-    if (d?.error) { setError(d.error); setProgress(null); return; }
-    for (let i = 0; i < status.total; i += 1) {
-      setProgress({ done: i, total: status.total, current: `Importing event ${i + 1} of ${status.total}…` });
-      const r = await invoke('importEvent', { index: i });
-      if (r?.error) { setError(`Event ${i + 1}: ${r.error}`); break; }
-    }
-    setProgress(null);
-    await refresh();
-  };
+  if (!drives && !error) return <Spinner label="Loading" />;
 
-  // The issues exist but came from an older evidence pack: re-run every event to add the new evidence
-  // (clips, attachments). No issues are created and review decisions are left alone.
-  const runUpdate = async () => {
-    setError(null);
-    for (let i = 0; i < status.total; i += 1) {
-      setProgress({ done: i, total: status.total, current: `Updating evidence for event ${i + 1} of ${status.total}…` });
-      const r = await invoke('importEvent', { index: i });
-      if (r?.error) { setError(`Event ${i + 1}: ${r.error}`); setProgress(null); return; }
-    }
-    const f = await invoke('finishUpdate');
-    if (f?.error) setError(f.error);
-    setProgress(null);
-    await refresh();
-  };
-
-  if (!status && !error) return <Spinner label="Loading" />;
-
-  const complete = status && status.imported === status.total;
   const counts = (overview?.events || []).reduce((m, e) => ({ ...m, [e.review]: (m[e.review] || 0) + 1 }), {});
 
   return (
@@ -120,46 +179,18 @@ const App = () => {
 
       {error && <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage>}
 
-      {status && (
-        <Box xcss={card}>
-          <Stack space="space.150">
-            <Inline space="space.100" alignBlock="center" shouldWrap>
-              <Heading size="small">Sample drive</Heading>
-              <Lozenge appearance="success">privacy copy</Lozenge>
-              {complete && <Lozenge appearance="inprogress">imported</Lozenge>}
-            </Inline>
-            <Text><Strong>{status.driveSummary}</Strong>{` · session ${status.session}`}</Text>
-            <Text size="small">
-              Recorded on a Raspberry Pi in a 2014 Chevy Malibu. Faces and number plates blurred, no GPS, no VIN.
-            </Text>
-            {status.otherProject && (
-              <SectionMessage appearance="warning">
-                <Text>{`This drive was already imported into project ${status.otherProject}. Importing here creates a second copy.`}</Text>
-              </SectionMessage>
-            )}
-            {status.needsUpdate && !progress && (
-              <SectionMessage appearance="information" title="New evidence available">
-                <Text>
-                  {`This app version adds a 3–5 s clip to every event (looping in the panel, full video attached to the issue). Update the ${status.imported} imported issues; review decisions stay as they are.`}
-                </Text>
-                <Button onClick={runUpdate}>Update evidence</Button>
-              </SectionMessage>
-            )}
-            {progress ? (
-              <Stack space="space.100">
-                <ProgressBar value={progress.done / progress.total} ariaLabel="Import progress" />
-                <Text size="small">{progress.current}</Text>
-              </Stack>
-            ) : (
-              <Inline space="space.150" alignBlock="center">
-                <Button appearance="primary" onClick={runImport} isDisabled={complete}>
-                  {status.imported === 0 ? 'Import sample drive' : complete ? 'Imported' : `Resume import (${status.imported}/${status.total})`}
-                </Button>
-                {status.epicKey && <Link href={`/browse/${status.epicKey}`}>{`Open drive ${status.epicKey}`}</Link>}
-              </Inline>
-            )}
-          </Stack>
-        </Box>
+      {drives && (
+        <Stack space="space.150">
+          <Heading size="medium">Drives</Heading>
+          <Text size="small">
+            The sample drive ships with the app. Your own drives are uploaded with pipeline/upload_drive.py (privacy
+            copies only) and appear here; importing them is up to you.
+          </Text>
+          {drives.map((d) => (
+            <DriveCard key={d.session} status={d} onChanged={refresh}
+              showingQueue={queueSession === d.session} onShowQueue={() => loadQueue(d.session)} />
+          ))}
+        </Stack>
       )}
 
       {reqs && (
@@ -218,22 +249,23 @@ const App = () => {
         <Box xcss={card}>
           <Stack space="space.150">
             <Inline space="space.100" alignBlock="center" shouldWrap>
-              <Heading size="small">Recorded simulation results</Heading>
+              <Heading size="small">Simulation results</Heading>
               {sim.runs.some((r) => r.provenance === 'fixture') && <Lozenge appearance="moved">fixture</Lozenge>}
             </Inline>
             <Text size="small">
-              {`${sim.runs.length} runs in the results-contract format (docs/sim-results-contract.md). ` +
+              {`${sim.runs.length} runs in the results-contract format (docs/sim-results-contract.md): bundled with the app, or uploaded from the MATLAB runner with pipeline/upload_drive.py --sim-run. ` +
                 (sim.runs.some((r) => r.provenance === 'fixture')
                   ? 'These are hand-made test data, not MATLAB output: they exercise the results panel, the requirement matrix and Defects until the MATLAB loop records real runs. '
                   : '') +
                 'Only events a human confirmed or corrected are accepted.'}
             </Text>
             <DynamicTable
-              head={{ cells: ['Run', 'Controller', 'Event', 'Variants', 'Loaded'].map((c) => ({ key: c, content: c })) }}
+              head={{ cells: ['Run', 'From', 'Controller', 'Event', 'Variants', 'Loaded'].map((c) => ({ key: c, content: c })) }}
               rows={sim.runs.map((r) => ({
                 key: r.runId,
                 cells: [
                   { key: 'r', content: r.runId },
+                  { key: 'o', content: r.origin === 'uploaded' ? <Lozenge appearance="inprogress">uploaded</Lozenge> : <Lozenge>bundled</Lozenge> },
                   { key: 'c', content: r.version },
                   { key: 'e', content: r.eventId },
                   { key: 'v', content: String(r.variants) },
@@ -243,7 +275,7 @@ const App = () => {
             />
             <Inline>
               <Button onClick={loadRecordedRuns} isDisabled={simBusy || sim.runs.every((r) => r.ingested)}>
-                {simBusy ? 'Loading…' : 'Load recorded simulation results'}
+                {simBusy ? 'Loading…' : `Load simulation results (${sim.runs.filter((r) => !r.ingested).length} new)`}
               </Button>
             </Inline>
             {simLog.map((l, i) => (
@@ -255,7 +287,7 @@ const App = () => {
 
       {overview?.events?.length > 0 && (
         <Stack space="space.150">
-          <Heading size="medium">Review queue</Heading>
+          <Heading size="medium">{`Review queue · ${(drives || []).find((d) => d.session === queueSession)?.driveSummary || ''}`}</Heading>
           <Inline space="space.100" shouldWrap>
             {['pending', 'confirmed', 'corrected', 'rejected'].map((s) => (
               <Lozenge key={s} appearance={REVIEW_APPEARANCE[s]}>{`${s}: ${counts[s] || 0}`}</Lozenge>

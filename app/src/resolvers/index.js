@@ -4,7 +4,7 @@ import * as jira from '../lib/jira';
 import * as store from '../lib/store';
 import { checkCombination, eventTitle } from '../lib/vocab';
 import { askFrames } from '../nemotron';
-import { finishUpdate, importDrive, importEvent, importStatus, openPanels } from '../import';
+import { finishUpdate, importDrive, importEvent, importStatus, listDriveStatus } from '../import';
 import {
   eventRequirements, requirementPanel, requirementsOverview, seedRequirements, syncRequirementLinks,
 } from '../requirements';
@@ -189,14 +189,14 @@ const wrap = (fn) => async ({ payload, context }) => {
 resolver.define('importStatus', wrap(importStatus));
 resolver.define('importDrive', wrap(importDrive));
 resolver.define('importEvent', wrap(importEvent));
-resolver.define('openPanels', wrap(openPanels));
+resolver.define('listDrives', wrap(listDriveStatus));
 resolver.define('finishUpdate', wrap(finishUpdate));
 resolver.define('seedRequirements', wrap(seedRequirements));
 resolver.define('requirementsOverview', wrap(requirementsOverview));
 resolver.define('recordedRuns', wrap(recordedRuns));
 resolver.define('ingestRecordedRun', wrap(ingestRecordedRun));
-resolver.define('driveOverview', wrap(async ({ projectKey }) => {
-  const s = await importStatus({ projectKey });
+resolver.define('driveOverview', wrap(async ({ projectKey, session }) => {
+  const s = await importStatus({ projectKey, session });
   return s.epicKey ? { epicKey: s.epicKey, events: await driveOverview(s.epicKey) } : { events: [] };
 }));
 

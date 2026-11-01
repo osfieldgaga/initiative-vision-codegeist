@@ -83,9 +83,19 @@ modules:
           type: number
           required: true
           description: End of the window, in seconds from the start of the drive.
+  webtrigger:
+    # Upload endpoint for pipeline/upload_drive.py: stages evidence packs and simulation runs (no Jira writes).
+    # Public URL, so every request needs the IV_UPLOAD_TOKEN bearer token (encrypted Forge variable).
+    - key: upload-webtrigger
+      function: upload
+      urlFormat: v2
+      response:
+        type: dynamic
   function:
     - key: resolver
       handler: index.handler
+    - key: upload
+      handler: index.upload
     - key: getWindow
       handler: index.getWindow
 permissions:

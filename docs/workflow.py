@@ -95,7 +95,7 @@ box(2.5, 14.4, "Export refused\n(nothing leaves the laptop)", 0, w=3.4)
 arrow((2.5, 13.3), (2.5, 13.83), "no", RED)
 
 # 4. Into Jira
-box(10.5, 12.6, "Import into Jira: 'Import sample\ndrive' project page (built);\nweb trigger / CLI uploader (planned)", 2, "partial", h=1.3)
+box(10.5, 12.6, "upload_drive.py → web trigger\n(staged, token-protected) →\nhuman clicks Import on project page", 2, "built", h=1.3)
 arrow((4.0, 12.6), (8.7, 12.6), "yes", GREEN)
 box(10.5, 14.6, "Drive epic + one issue per event\n(frames attached, panel pre-opened)\nstatus: To Do = waiting for review", 2, "built", h=1.3)
 arrow((10.5, 13.25), (10.5, 13.95))

@@ -6,6 +6,7 @@
 //   defectPanel        the panel on a Defect issue
 //   simCellsFor        per requirement, the event's simulation verdicts (used by the requirement matrix)
 //   recorded runs      the bundled runs for judges (today: a hand-made fixture, see pipeline/make_sim_fixture.py)
+import { kvs } from '@forge/kvs';
 import recorded from './data/sample-sim-runs.json';
 import * as jira from './lib/jira';
 import * as store from './lib/store';
@@ -194,17 +195,46 @@ export async function ingestRun(run, { projectKey, panelKey }) {
   return { ok: true, runId: run.runId, verdicts: verdicts.map(({ reqId, variantId, status }) => ({ reqId, variantId, status })), defects, eventStatus };
 }
 
-// ---------- recorded runs (bundled for judges) ----------
+// ---------- runs waiting to be loaded: bundled (for judges) and uploaded (web trigger) ----------
+//   up:simruns          [runId, ...]   runs staged by the web trigger
+//   up:simrun:<runId>   the staged run (validated on arrival, evaluated again when loaded)
+export async function stageRun(run) {
+  await kvs.set(`up:simrun:${run.runId}`, run);
+  const index = (await kvs.get('up:simruns')) || [];
+  if (!index.includes(run.runId)) await kvs.set('up:simruns', [...index, run.runId]);
+  return { ok: true, runId: run.runId, staged: true, next: 'Load it from the Initiative Vision page of the Jira project.' };
+}
 
+export async function deleteStagedRun(runId) {
+  const index = (await kvs.get('up:simruns')) || [];
+  if (!index.includes(runId)) return { deleted: false };
+  await kvs.delete(`up:simrun:${runId}`);
+  await kvs.set('up:simruns', index.filter((r) => r !== runId));
+  return { deleted: true };
+}
+
+async function findRun(runId) {
+  const bundled = (recorded.runs || []).find((r) => r.runId === runId);
+  if (bundled) return bundled;
+  return kvs.get(`up:simrun:${runId}`);
+}
+
+/** Every run that can be loaded, bundled first, with whether it is loaded already. */
 export async function recordedRuns() {
-  const runs = recorded.runs || [];
+  const list = [...(recorded.runs || []).map((r) => ({ run: r, origin: 'bundled' }))];
+  for (const runId of (await kvs.get('up:simruns')) || []) {
+    const run = await kvs.get(`up:simrun:${runId}`);
+    if (run) list.push({ run, origin: 'uploaded' });
+  }
   const out = [];
-  for (const r of runs) {
+  for (const { run: r, origin } of list) {
     out.push({
       runId: r.runId,
+      origin,
       version: r.controller.version,
       provenance: r.provenance,
       eventId: r.scenario.eventId,
+      session: r.scenario.session,
       variants: r.variants.length,
       ingested: Boolean(await store.getSimRun(r.runId)),
     });
@@ -212,9 +242,9 @@ export async function recordedRuns() {
   return { note: recorded.note, runs: out };
 }
 
-export async function ingestRecordedRun({ index, projectKey, panelKey }) {
-  const run = (recorded.runs || [])[index];
-  if (!run) throw new Error(`No recorded run at index ${index}.`);
+export async function ingestRecordedRun({ runId, projectKey, panelKey }) {
+  const run = await findRun(runId);
+  if (!run) throw new Error(`No run ${runId}.`);
   return ingestRun(run, { projectKey, panelKey });
 }
 
