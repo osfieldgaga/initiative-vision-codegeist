@@ -83,7 +83,7 @@ a { color: var(--blue); }
 
 <main>
   <header style="display:flex;flex-direction:column;gap:12px">
-    <div class="eyebrow">Codegeist 2026 · app v6.3.0 · read this top to bottom</div>
+    <div class="eyebrow">Codegeist 2026 · app v6.4.0 · read this top to bottom</div>
     <h1>How Initiative Vision works</h1>
     <p class="lede">A drive recorded in the Malibu becomes a Jira epic with one issue per event. A human confirms,
       corrects or rejects each event, requirements and simulation results attach to the confirmed ones, and the
@@ -161,6 +161,8 @@ flowchart LR
         <tr><td>export_pack.py</td><td>Builds the pack: events, frames, clips (WebP preview + MP4), CAN windows.</td><td class="lines">273</td></tr>
         <tr><td>upload_drive.py</td><td>Sends a pack or a simulation run to the web trigger. Refuses anything with GPS or VIN.</td><td class="lines">156</td></tr>
         <tr><td>make_sim_fixture.py</td><td>Writes the hand-made test simulation runs (not MATLAB output).</td><td class="lines">113</td></tr>
+        <tr><td>export_agent_data.py</td><td>Exports what the in-app agent needs, reading the prompt and tools from the Python agent.</td><td class="lines"></td></tr>
+        <tr><td>make_validator_cases.py</td><td>Records the Python validator's answers on 1,351 cases for the parity test.</td><td class="lines"></td></tr>
 
         <tr class="dir"><td>app/manifest.yml</td><td>The app's "table of contents" for Atlassian: which screens, functions, permissions and outside hosts it uses.</td><td class="lines"></td></tr>
 
@@ -177,6 +179,12 @@ flowchart LR
         <tr><td>rovo/index.js</td><td>The six tools the Rovo "Drive analyst" agent can call.</td><td class="lines">256</td></tr>
         <tr><td>nemotron/index.js</td><td>The only code that calls Nebius. Reads the key at runtime, enforces 50 calls a day.</td><td class="lines"></td></tr>
 
+        <tr class="dir"><td>app/src/agent/</td><td>The Nemotron review agent, ported from the Python agent word for word</td><td class="lines"></td></tr>
+        <tr><td>validate.js</td><td>The code validator: every claim must match the data; stop, blinker and steering details are recomputed from CAN.</td><td class="lines"></td></tr>
+        <tr><td>loop.js</td><td>The review conversation: get_window, look_at_frames, emit_event, up to 8 turns, errors go back to the model.</td><td class="lines"></td></tr>
+        <tr><td>data.js · py.js</td><td>The drive's timeline and CAN signals; Python-identical number formatting and rounding.</td><td class="lines"></td></tr>
+        <tr><td>run.js</td><td>Runs a live review as a background job (900 s) and stores its progress and result.</td><td class="lines"></td></tr>
+
         <tr class="dir"><td>app/src/lib/</td><td>Small shared helpers, no UI</td><td class="lines"></td></tr>
         <tr><td>jira.js</td><td>Thin wrappers over the Jira REST API: create issue, comment, link, transition, search.</td><td class="lines">165</td></tr>
         <tr><td>store.js</td><td>Names every key in Forge storage. Read this to see what is stored where.</td><td class="lines">44</td></tr>
@@ -191,6 +199,9 @@ flowchart LR
         <tr class="dir"><td>app/src/data/</td><td>Bundled data</td><td class="lines"></td></tr>
         <tr><td>sample-pack.json</td><td>The Oct 22 drive (privacy copy), about 14 MB. Judges get it without a car.</td><td class="lines"></td></tr>
         <tr><td>sample-sim-runs.json</td><td>Two fixture runs on c23 (controller 1.0.0 and 1.1.0).</td><td class="lines"></td></tr>
+        <tr><td>sample-agent.json</td><td>What the in-app agent reads: prompt and tools from the Python agent, the full timeline, CAN change points.</td><td class="lines"></td></tr>
+
+        <tr class="dir"><td>app/test/</td><td>Parity tests: the JS agent must match the recorded Python agent (<code>npm test</code>)</td><td class="lines"></td></tr>
 
         <tr class="dir"><td>docs/</td><td>Contracts and diagrams</td><td class="lines"></td></tr>
         <tr><td>sim-results-contract.md</td><td>The JSON format MATLAB (or anything else) must send.</td><td class="lines"></td></tr>
@@ -329,8 +340,9 @@ stateDiagram-v2
       </div>
       <div class="half">
         <h3>Live Nemotron</h3>
-        <p>Only "Re-check live" and "look at frames" call out. Both go through <code>nemotron/index.js</code>, which
-          counts calls in KVS per day and stops at 50.</p>
+        <p>"Re-check live", "look at frames" and "Run the agent live" call out. All go through
+          <code>nemotron/index.js</code>, which counts calls in KVS per day and stops at 50. The full review runs as
+          a background job (<code>agent/run.js</code>) because it takes longer than a button click may.</p>
       </div>
     </div>
   </section>

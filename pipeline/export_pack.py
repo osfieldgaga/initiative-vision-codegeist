@@ -6,7 +6,8 @@ An evidence pack is one JSON file per drive:
                                       "can_window": [{t_s, mph, brake, blinker, standstill, steer_deg}],
                                       "clip": {t0, t1, frames, webp (data URI), mp4 (base64)}} ]}
 
-Privacy: the session folder must be a privacy copy (see CONTEXT.md, section 2). The script refuses to run
+Privacy: the session folder must be a privacy copy (privacy_package.py in the Nebius repo: faces and plates
+blurred, GPS and the raw CAN log with the VIN removed). The script refuses to run
 if the folder has no PRIVACY.md, still has a raw can.csv, or its decoded.csv still has GPS columns.
 
 Frames: with --lld-dir (the folder holding the Nebius repo's lld.py), each frame is undistorted and turned

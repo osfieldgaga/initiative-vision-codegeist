@@ -86,7 +86,7 @@ export async function askFrames(frames, question) {
     temperature: 0,
     max_tokens: 400,
     messages: [{ role: 'user', content }],
-    // Without this, the VL model spends its whole token budget reasoning (see CONTEXT.md, section 5).
+    // Without this, the VL model spends its whole token budget reasoning and returns no answer.
     chat_template_kwargs: { enable_thinking: false },
   });
 }
