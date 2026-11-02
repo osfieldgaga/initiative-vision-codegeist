@@ -27,30 +27,48 @@ async function reserveCall() {
   return used + 1;
 }
 
-/** POST one chat completion. Returns { content, usage, model }. */
-async function chat(body) {
+/** Calls used today against the cap, and the cap. */
+export async function callsToday() {
+  const used = (await kvs.get(`nemotron-calls:${new Date().toISOString().slice(0, 10)}`)) || 0;
+  return { used, cap: DAILY_CALL_CAP, left: Math.max(0, DAILY_CALL_CAP - used) };
+}
+
+/**
+ * POST one chat completion and return Token Factory's full JSON (choices[0].message with content and
+ * tool_calls, usage). Counts against the daily cap. Retries 429/5xx twice. timeoutMs: per attempt
+ * (resolvers have 25 s in total; the review job runs in an async event with 900 s).
+ */
+export async function chatCompletion(body, timeoutMs = TIMEOUT_MS) {
   const apiKey = process.env.NEBIUS_API_KEY;
   if (!apiKey) throw new Error('NEBIUS_API_KEY is not set for this environment (forge variables).');
   await reserveCall();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const res = await fetch(`${BASE_URL}/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    });
-    if (!res.ok) throw new Error(`Token Factory returned HTTP ${res.status}`);
-    const json = await res.json();
-    return {
-      content: (json.choices?.[0]?.message?.content || '').trim(),
-      usage: json.usage,
-      model: json.model || body.model,
-    };
-  } finally {
-    clearTimeout(timer);
+  for (let attempt = 0; ; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(`${BASE_URL}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      if (res.ok) return await res.json();
+      if (![429, 500, 502, 503, 504].includes(res.status) || attempt >= 2) throw new Error(`Token Factory returned HTTP ${res.status}`);
+    } finally {
+      clearTimeout(timer);
+    }
+    await new Promise((r) => setTimeout(r, 2000 * 2 ** attempt));
   }
+}
+
+/** One chat completion as { content, usage, model }. */
+async function chat(body) {
+  const json = await chatCompletion(body);
+  return {
+    content: (json.choices?.[0]?.message?.content || '').trim(),
+    usage: json.usage,
+    model: json.model || body.model,
+  };
 }
 
 /**

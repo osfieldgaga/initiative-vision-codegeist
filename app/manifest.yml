@@ -71,6 +71,10 @@ modules:
         - Speeds are in mph; a stop is a full stop only when mph reaches 0.0. Steering: + left, - right.
         - look-at-frames calls a vision model live and counts against a daily cap: use it only when the
           engineer asks about what is visible in the frames and the recorded vision checks don't answer it.
+        - review-candidate re-runs the Nemotron review agent on one event, live, in the background (1-3
+          minutes, capped calls). Start it only when the engineer asks for a fresh review; then read the
+          result with start=false. Compare it with the recorded run and the human label; never present a
+          live run as the truth.
       conversationStarters:
         - Which stop signs did we not fully stop at?
         - Every turn without a blinker, with evidence
@@ -83,6 +87,7 @@ modules:
         - requirement-status
         - drive-summary
         - look-at-frames
+        - review-candidate
   action:
     - key: search-events
       name: Search drive events
@@ -212,6 +217,24 @@ modules:
           type: string
           required: true
           description: What to ask about the frames, e.g. "Is there a stop sign, and on which side?"
+    - key: review-candidate
+      name: Review an event with the Nemotron agent (live)
+      function: reviewCandidate
+      actionVerb: GET
+      description: >
+        Re-runs the Nemotron review agent on one drive event, live, as a 1-3 minute background job (capped
+        calls), or reads the latest run with start=false. The validator checks every claim; the issue never changes.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira key of the drive event, e.g. SCRUM-28.
+        start:
+          title: Start a new run
+          type: boolean
+          required: false
+          description: false to only read the latest run; true (default) starts one unless one is running.
   webtrigger:
     # Upload endpoint for pipeline/upload_drive.py: stages evidence packs and simulation runs (no Jira writes).
     # Public URL, so every request needs the IV_UPLOAD_TOKEN bearer token (encrypted Forge variable).
@@ -220,7 +243,17 @@ modules:
       urlFormat: v2
       response:
         type: dynamic
+  consumer:
+    # Live agent reviews (src/agent/run.js): too long for a resolver or a Rovo action, so a queued job.
+    - key: agent-review-consumer
+      queue: agent-review
+      function: agentReview
   function:
+    - key: agentReview
+      handler: index.agentReview
+      timeoutSeconds: 900
+    - key: reviewCandidate
+      handler: index.reviewCandidate
     - key: resolver
       handler: index.handler
     - key: upload

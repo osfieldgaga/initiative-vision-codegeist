@@ -3,7 +3,8 @@ import api, { route } from '@forge/api';
 import * as jira from '../lib/jira';
 import * as store from '../lib/store';
 import { checkCombination, eventTitle } from '../lib/vocab';
-import { askFrames } from '../nemotron';
+import { askFrames, callsToday } from '../nemotron';
+import { canReview, getRun, startRun } from '../agent/run';
 import { finishUpdate, importDrive, importEvent, importStatus, listDriveStatus } from '../import';
 import {
   eventRequirements, requirementPanel, requirementsOverview, seedRequirements, syncRequirementLinks,
@@ -71,7 +72,29 @@ resolver.define('getPanel', async ({ context }) => {
   // Requirements this event tests (only once a human has confirmed or corrected it), checked on the drive.
   const requirements = await eventRequirements(issueKey, prop, event);
   const simulation = await eventSimulation(prop);
-  return { kind: 'event', issueKey, prop, event, requirements, simulation, stage: eventStage(prop) };
+  const liveRun = await getRun(prop.session, prop.eventId);
+  return {
+    kind: 'event', issueKey, prop, event, requirements, simulation, stage: eventStage(prop),
+    agentRun: { can: canReview(prop.session, prop.eventId), run: liveRun || null },
+  };
+});
+
+// ---------- live agent review (async job, src/agent/run.js) ----------
+
+resolver.define('startAgentReview', async ({ context }) => {
+  const prop = await jira.getProperty(context.extension.issue.key);
+  if (prop?.kind !== 'event') return { error: 'This issue is not a drive event.' };
+  try {
+    return { run: await startRun({ session: prop.session, eventId: prop.eventId, accountId: context.accountId }) };
+  } catch (err) {
+    return { error: err.message };
+  }
+});
+
+resolver.define('agentReviewStatus', async ({ context }) => {
+  const prop = await jira.getProperty(context.extension.issue.key);
+  if (prop?.kind !== 'event') return { error: 'This issue is not a drive event.' };
+  return { run: await getRun(prop.session, prop.eventId), budget: await callsToday() };
 });
 
 // ---------- the human decision ----------
@@ -220,14 +243,15 @@ const AGENT_TOOLS = {
   'requirement-status': rovoTools.requirementStatus,
   'drive-summary': rovoTools.driveSummary,
   'look-at-frames': rovoTools.lookAtFrames,
+  'review-candidate': rovoTools.reviewCandidate,
 };
-resolver.define('runAgentTool', wrap(async ({ tool, input }) => {
+resolver.define('runAgentTool', async ({ payload, context }) => wrap(async ({ tool, input }) => {
   const fn = AGENT_TOOLS[tool];
   if (!fn) return { error: `Unknown tool ${tool}.` };
   const started = Date.now();
-  const output = await fn(input || {});
+  const output = await fn(input || {}, { principal: { accountId: context?.accountId } });
   return { tool, output, ms: Date.now() - started };
-}));
+})({ payload, context }));
 resolver.define('publishReport', wrap(publishReport));
 resolver.define('ingestRecordedRun', wrap(ingestRecordedRun));
 resolver.define('driveOverview', wrap(async ({ projectKey, session }) => {

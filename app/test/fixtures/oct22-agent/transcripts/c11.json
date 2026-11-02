@@ -1,0 +1,952 @@
+{
+ "calls": [
+  {
+   "sha256": "93f57afd938ef1e26df9aaa4af8143ff0028697b8db49edf7d6c42ef4d987d05",
+   "request": {
+    "model": "nvidia/nemotron-3-super-120b-a12b",
+    "temperature": 0,
+    "max_tokens": 4096,
+    "messages": [
+     {
+      "role": "system",
+      "content": "You review candidate driving events that simple rules found in a recorded drive (front camera and CAN bus of a car in the US). For each candidate, decide whether it really happened as described: confirm it, correct it (type, times, side or detail), or reject it. Cite the samples that prove your answer.\n\nData. Times are seconds since the first frame. get_window returns a table, about 3 frames per second:\nseq = frame number, t = time, can_row = timestamp_ns of the CAN row used, mph = vehicle speed,\nsteer = steering wheel angle in degrees (positive = left, a turn at an intersection is 150-450),\nblinker = left / right / null, standstill = the car's Standstill flag (NOT proof the car stopped: it can be on\nat 4 mph; use mph, 0.0 means stopped), brake = brake pedal pressed, gear = P/R/N/D, accel = m/s2,\nlane_valid = vision found both lane lines, offset_m = car offset from the lane centre (positive = right of it),\ndeparture = vision says the car is drifting out of its lane (left / right / null), signs = signs vision read\n(\"stop:-3.79\" = stop sign, detector score).\n\nEvent definitions (the same ones the human labeller used):\n\nOnly label **driving on roads**. Anything inside a parking lot or driveway (slow manoeuvring, reversing,\nparked) is `no`. Turning from the road into a parking lot, or out of it onto the road, is a `turn`.\n\n| type | what | t_start \u2192 t_end | side | detail |\n|---|---|---|---|---|\n| `stop_sign` | approaching a stop sign | first moment the sign is readable on screen \u2192 car moving again past the line | (empty) | `full_stop` (speed reached 0), `rolling_stop` (slowed, never 0), `no_stop` |\n| `other_stop` | stopping for anything else: traffic, light, pedestrian, yielding | start of braking for it \u2192 moving again | (empty) | (empty) |\n| `turn` | changing road at an intersection, or road \u2194 driveway / parking entrance | steering starts \u2192 wheel straight on the new road | `left` / `right` | `blinker` (on before steering started), `late_blinker` (only after), `no_blinker` |\n| `lane_change` | moving to the next lane on the same road | starts drifting \u2192 settled in the new lane | `left` / `right` | as for `turn` |\n| `curve` | the road bends and you follow it (no intersection), clearly noticeable | steering starts \u2192 straight again | `left` / `right` | (empty) |\n| `lane_departure` | a wheel touches or crosses a lane line or the road edge **without** meaning to change lane | wheel reaches the line \u2192 back in the lane | `left` / `right` | (empty) |\n\nHow to decide:\n- Reject only what did not happen as an event of any type (no stop sign there, parking-lot manoeuvring, a\n  departure with no line). If it happened differently, correct it: a stop sign the car did not stop at is a\n  stop_sign with detail no_stop, not a rejection.\n- Reject manoeuvring inside a parking lot or driveway: walking pace, back-and-forth steering, gear changes to R\n  or P. Speed alone is not enough: turns at intersections are often 5-12 mph, especially after a stop.\n- Vision can be wrong (false stop signs, lane lines found where there are none). When a candidate depends on\n  vision (a stop sign, a lane departure), check the frames with look_at_frames before confirming. Ask a\n  specific question and pass the frames that matter (e.g. where the sign was detected, or where departure\n  was flagged). rerun_vision gives every frame of a short window if the 3 fps rows are not enough.\n- A lane_departure needs a visible lane line or road edge that a wheel touches or crosses.\n- look_at_frames is conservative about lane lines (measured on 95 hand-labelled frames of this drive): when\n  it says lines are visible it was always right, but it missed three quarters of the lines that were there.\n  So \"no lines\" from it is weak evidence; ask a specific question (where is the car relative to the line?).\n- Usually: get_window once, then look_at_frames if vision is involved, then emit_event.\n\nemit_event: give the event as it really happened, per the definitions. claims = 2 to 6 samples from the tool\noutputs that support it: {\"seq\": frame, \"field\": one of the row fields above or \"vision_stop_sign\", \"value\":\nexactly as the tool showed it, as text}. Two extra fields: \"vision_stop_sign\" (did the sign reader read a stop\nsign in that frame: \"true\" / \"false\") and \"frame_check\" (value = a quote from look_at_frames' answer about that\nframe). A validator checks every claim against the source data, and checks the\nstop detail, blinker detail and side against the CAN log. If it returns errors, fix the event and call\nemit_event again."
+     },
+     {
+      "role": "user",
+      "content": "Candidate:\n{\"id\": \"c11\", \"type\": \"stop_sign\", \"t_start\": 170.71, \"t_end\": 176.07, \"side\": \"\", \"detail\": \"rolling_stop\", \"rule\": \"stop sign seen 170.7-173.0 s, Standstill flag 174.0-176.1 s; slowest 0.5572 m/s at 176.1 s\", \"stats\": {\"min_speed_mps\": 0.56, \"max_speed_mps\": 3.43, \"max_left_steer_deg\": 14.8, \"max_right_steer_deg\": 3.1, \"blinker\": [\"right\"], \"gear\": [\"D\"]}, \"key_seqs\": [2637, 2648, 2652, 2657, 2658, 2662, 2666, 2672]}"
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "function": {
+       "name": "get_window",
+       "description": "Fused timeline rows between two drive times (max 60 s; long windows are thinned to 60 rows).",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "t_start": {
+          "type": "number"
+         },
+         "t_end": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "t_start",
+         "t_end"
+        ]
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "rerun_vision",
+       "description": "Run the lane and sign pipeline on every frame (15 fps) between two drive times (max 3.0 s). Rows as in get_window.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "t_start": {
+          "type": "number"
+         },
+         "t_end": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "t_start",
+         "t_end"
+        ]
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "emit_event",
+       "description": "Your final answer for this candidate.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "verdict": {
+          "type": "string",
+          "enum": [
+           "confirmed",
+           "corrected",
+           "rejected"
+          ]
+         },
+         "type": {
+          "type": "string",
+          "enum": [
+           "stop_sign",
+           "other_stop",
+           "turn",
+           "lane_change",
+           "curve",
+           "lane_departure"
+          ]
+         },
+         "t_start": {
+          "type": "number"
+         },
+         "t_end": {
+          "type": "number"
+         },
+         "side": {
+          "type": "string",
+          "enum": [
+           "left",
+           "right",
+           ""
+          ]
+         },
+         "detail": {
+          "type": "string",
+          "enum": [
+           "",
+           "blinker",
+           "full_stop",
+           "late_blinker",
+           "no_blinker",
+           "no_stop",
+           "rolling_stop"
+          ]
+         },
+         "claims": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "seq": {
+             "type": "integer"
+            },
+            "field": {
+             "type": "string",
+             "enum": [
+              "mph",
+              "steer",
+              "accel",
+              "offset_m",
+              "blinker",
+              "standstill",
+              "brake",
+              "gear",
+              "lane_valid",
+              "departure",
+              "vision_stop_sign",
+              "frame_check"
+             ]
+            },
+            "value": {
+             "type": "string",
+             "description": "as the tool showed it, written as text: \"5.2\", \"left\", \"true\", \"null\""
+            }
+           },
+           "required": [
+            "seq",
+            "field",
+            "value"
+           ]
+          }
+         },
+         "reason": {
+          "type": "string",
+          "description": "one or two sentences, no numbers (the claims carry them)"
+         }
+        },
+        "required": [
+         "verdict",
+         "type",
+         "t_start",
+         "t_end",
+         "side",
+         "detail",
+         "claims",
+         "reason"
+        ]
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "look_at_frames",
+       "description": "Ask a vision-language model a question about up to 4 camera frames, given by seq.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "seqs": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          }
+         },
+         "question": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "seqs",
+         "question"
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "response": {
+    "id": "chatcmpl-8bd7c44eb8e71550",
+    "choices": [
+     {
+      "finish_reason": "tool_calls",
+      "index": 0,
+      "logprobs": null,
+      "message": {
+       "content": null,
+       "refusal": null,
+       "role": "assistant",
+       "annotations": null,
+       "audio": null,
+       "function_call": null,
+       "tool_calls": [
+        {
+         "id": "chatcmpl-tool-b42df37a905baaa8",
+         "function": {
+          "arguments": "{\"t_start\": 170, \"t_end\": 177}",
+          "name": "get_window"
+         },
+         "type": "function"
+        }
+       ],
+       "reasoning": "We need evaluate candidate stop_sign rolling_stop. Check actual behavior around those times. Use get_window maybe 170-176.",
+       "reasoning_content": "We need evaluate candidate stop_sign rolling_stop. Check actual behavior around those times. Use get_window maybe 170-176."
+      },
+      "stop_reason": null,
+      "token_ids": null,
+      "routed_experts": null
+     }
+    ],
+    "created": 1793119722,
+    "model": "nvidia/nemotron-3-super-120b-a12b",
+    "object": "chat.completion",
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.1.dev1+g5001743e3-tp2-05adddbc",
+    "usage": {
+     "completion_tokens": 72,
+     "prompt_tokens": 2488,
+     "total_tokens": 2560,
+     "completion_tokens_details": {
+      "accepted_prediction_tokens": null,
+      "audio_tokens": null,
+      "reasoning_tokens": 29,
+      "rejected_prediction_tokens": null
+     },
+     "prompt_tokens_details": {
+      "audio_tokens": null,
+      "cached_tokens": 0,
+      "created_cache_tokens": 0,
+      "multimodal_tokens": null
+     },
+     "prompt_cache_hit_tokens": 0,
+     "prompt_cache_miss_tokens": 2488
+    },
+    "prompt_logprobs": null,
+    "prompt_token_ids": null,
+    "prompt_text": null,
+    "kv_transfer_params": null,
+    "ec_transfer_params": null,
+    "metrics": null
+   }
+  },
+  {
+   "sha256": "fbd16b5e8f22b6664cdd01e9b3c8cdda4e5317a59a0562c28efc49e7e5c6724f",
+   "request": {
+    "model": "nvidia/nemotron-3-super-120b-a12b",
+    "temperature": 0,
+    "max_tokens": 4096,
+    "messages": [
+     {
+      "role": "system",
+      "content": "You review candidate driving events that simple rules found in a recorded drive (front camera and CAN bus of a car in the US). For each candidate, decide whether it really happened as described: confirm it, correct it (type, times, side or detail), or reject it. Cite the samples that prove your answer.\n\nData. Times are seconds since the first frame. get_window returns a table, about 3 frames per second:\nseq = frame number, t = time, can_row = timestamp_ns of the CAN row used, mph = vehicle speed,\nsteer = steering wheel angle in degrees (positive = left, a turn at an intersection is 150-450),\nblinker = left / right / null, standstill = the car's Standstill flag (NOT proof the car stopped: it can be on\nat 4 mph; use mph, 0.0 means stopped), brake = brake pedal pressed, gear = P/R/N/D, accel = m/s2,\nlane_valid = vision found both lane lines, offset_m = car offset from the lane centre (positive = right of it),\ndeparture = vision says the car is drifting out of its lane (left / right / null), signs = signs vision read\n(\"stop:-3.79\" = stop sign, detector score).\n\nEvent definitions (the same ones the human labeller used):\n\nOnly label **driving on roads**. Anything inside a parking lot or driveway (slow manoeuvring, reversing,\nparked) is `no`. Turning from the road into a parking lot, or out of it onto the road, is a `turn`.\n\n| type | what | t_start \u2192 t_end | side | detail |\n|---|---|---|---|---|\n| `stop_sign` | approaching a stop sign | first moment the sign is readable on screen \u2192 car moving again past the line | (empty) | `full_stop` (speed reached 0), `rolling_stop` (slowed, never 0), `no_stop` |\n| `other_stop` | stopping for anything else: traffic, light, pedestrian, yielding | start of braking for it \u2192 moving again | (empty) | (empty) |\n| `turn` | changing road at an intersection, or road \u2194 driveway / parking entrance | steering starts \u2192 wheel straight on the new road | `left` / `right` | `blinker` (on before steering started), `late_blinker` (only after), `no_blinker` |\n| `lane_change` | moving to the next lane on the same road | starts drifting \u2192 settled in the new lane | `left` / `right` | as for `turn` |\n| `curve` | the road bends and you follow it (no intersection), clearly noticeable | steering starts \u2192 straight again | `left` / `right` | (empty) |\n| `lane_departure` | a wheel touches or crosses a lane line or the road edge **without** meaning to change lane | wheel reaches the line \u2192 back in the lane | `left` / `right` | (empty) |\n\nHow to decide:\n- Reject only what did not happen as an event of any type (no stop sign there, parking-lot manoeuvring, a\n  departure with no line). If it happened differently, correct it: a stop sign the car did not stop at is a\n  stop_sign with detail no_stop, not a rejection.\n- Reject manoeuvring inside a parking lot or driveway: walking pace, back-and-forth steering, gear changes to R\n  or P. Speed alone is not enough: turns at intersections are often 5-12 mph, especially after a stop.\n- Vision can be wrong (false stop signs, lane lines found where there are none). When a candidate depends on\n  vision (a stop sign, a lane departure), check the frames with look_at_frames before confirming. Ask a\n  specific question and pass the frames that matter (e.g. where the sign was detected, or where departure\n  was flagged). rerun_vision gives every frame of a short window if the 3 fps rows are not enough.\n- A lane_departure needs a visible lane line or road edge that a wheel touches or crosses.\n- look_at_frames is conservative about lane lines (measured on 95 hand-labelled frames of this drive): when\n  it says lines are visible it was always right, but it missed three quarters of the lines that were there.\n  So \"no lines\" from it is weak evidence; ask a specific question (where is the car relative to the line?).\n- Usually: get_window once, then look_at_frames if vision is involved, then emit_event.\n\nemit_event: give the event as it really happened, per the definitions. claims = 2 to 6 samples from the tool\noutputs that support it: {\"seq\": frame, \"field\": one of the row fields above or \"vision_stop_sign\", \"value\":\nexactly as the tool showed it, as text}. Two extra fields: \"vision_stop_sign\" (did the sign reader read a stop\nsign in that frame: \"true\" / \"false\") and \"frame_check\" (value = a quote from look_at_frames' answer about that\nframe). A validator checks every claim against the source data, and checks the\nstop detail, blinker detail and side against the CAN log. If it returns errors, fix the event and call\nemit_event again."
+     },
+     {
+      "role": "user",
+      "content": "Candidate:\n{\"id\": \"c11\", \"type\": \"stop_sign\", \"t_start\": 170.71, \"t_end\": 176.07, \"side\": \"\", \"detail\": \"rolling_stop\", \"rule\": \"stop sign seen 170.7-173.0 s, Standstill flag 174.0-176.1 s; slowest 0.5572 m/s at 176.1 s\", \"stats\": {\"min_speed_mps\": 0.56, \"max_speed_mps\": 3.43, \"max_left_steer_deg\": 14.8, \"max_right_steer_deg\": 3.1, \"blinker\": [\"right\"], \"gear\": [\"D\"]}, \"key_seqs\": [2637, 2648, 2652, 2657, 2658, 2662, 2666, 2672]}"
+     },
+     {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+       {
+        "id": "chatcmpl-tool-b42df37a905baaa8",
+        "type": "function",
+        "function": {
+         "arguments": "{\"t_start\": 170, \"t_end\": 177}",
+         "name": "get_window"
+        }
+       }
+      ]
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "chatcmpl-tool-b42df37a905baaa8",
+      "content": "{\"columns\": [\"seq\", \"t\", \"can_row\", \"mph\", \"steer\", \"blinker\", \"standstill\", \"brake\", \"gear\", \"accel\", \"lane_valid\", \"offset_m\", \"departure\", \"signs\"], \"rows\": [[2627, 170.01, 4719275846733, 9.2, -5.4, \"right\", false, true, \"D\", -0.82, false, null, null, []], [2633, 170.41, 4719675897266, 8.8, -4.8, \"right\", false, true, \"D\", -0.8, false, null, null, []], [2637, 170.71, 4719971735937, 8.5, -3.1, \"right\", false, true, \"D\", -0.88, true, -1.58, \"left\", [\"stop:0.10\"]], [2642, 171.04, 4720307672624, 7.2, -2.4, \"right\", false, true, \"D\", -0.8, true, 0.25, null, []], [2648, 171.41, 4720673742826, 7.0, -1.3, \"right\", false, true, \"D\", -0.8, false, null, null, [\"stop:0.27\"]], [2652, 171.71, 4720975803692, 6.0, 1.3, \"right\", false, true, \"D\", -0.72, true, -0.46, \"left\", [\"stop:0.35\"]], [2657, 172.01, 4721265569430, 5.7, 2.1, \"right\", false, true, \"D\", -0.67, true, -1.19, \"left\", [\"stop:0.11\"]], [2658, 172.04, 4721308593117, 5.7, 2.8, \"right\", false, true, \"D\", -0.69, true, -1.28, \"left\", [\"stop:0.39\"]], [2662, 172.34, 4721608122051, 5.2, 4.2, \"right\", false, true, \"D\", -0.48, true, -0.5, \"left\", [\"stop:0.72\"]], [2666, 172.68, 4721939930685, 4.8, 11.2, \"right\", false, true, \"D\", -0.27, true, -0.69, \"left\", [\"stop:0.08\"]], [2672, 173.04, 4722303520294, 4.8, 14.8, \"right\", false, true, \"D\", -0.14, false, null, null, [\"stop:0.13\"]], [2677, 173.34, 4722607602473, 4.7, 11.5, \"right\", false, true, \"D\", -0.08, false, null, null, []], [2681, 173.67, 4722940541974, 4.5, 9.4, \"right\", false, true, \"D\", -0.26, false, null, null, []], [2687, 174.04, 4723307161866, 4.3, 9.4, \"right\", true, true, \"D\", -0.47, false, null, null, []], [2692, 174.34, 4723603911459, 3.9, 9.4, \"right\", true, true, \"D\", -0.77, false, null, null, []], [2698, 174.71, 4723973990405, 3.3, 9.4, \"right\", true, true, \"D\", -0.9, false, null, null, []], [2704, 175.01, 4724273898188, 2.6, 9.4, \"right\", true, true, \"D\", -0.83, false, null, null, []], [2710, 175.34, 4724604555567, 1.7, 9.4, \"right\", true, true, \"D\", -0.65, false, null, null, []], [2714, 175.67, 4724923075097, 1.5, 9.4, \"right\", true, true, \"D\", -0.26, false, null, null, []], [2720, 176.07, 4725323584316, 1.1, 9.0, \"right\", true, false, \"D\", 0.09, false, null, null, []], [2725, 176.37, 4725637365955, 1.6, 9.1, \"right\", false, false, \"D\", 0.31, false, null, null, []], [2731, 176.71, 4725966798772, 1.7, 9.1, \"right\", false, false, \"D\", 0.5, false, null, null, []]]}"
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "function": {
+       "name": "get_window",
+       "description": "Fused timeline rows between two drive times (max 60 s; long windows are thinned to 60 rows).",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "t_start": {
+          "type": "number"
+         },
+         "t_end": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "t_start",
+         "t_end"
+        ]
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "rerun_vision",
+       "description": "Run the lane and sign pipeline on every frame (15 fps) between two drive times (max 3.0 s). Rows as in get_window.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "t_start": {
+          "type": "number"
+         },
+         "t_end": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "t_start",
+         "t_end"
+        ]
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "emit_event",
+       "description": "Your final answer for this candidate.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "verdict": {
+          "type": "string",
+          "enum": [
+           "confirmed",
+           "corrected",
+           "rejected"
+          ]
+         },
+         "type": {
+          "type": "string",
+          "enum": [
+           "stop_sign",
+           "other_stop",
+           "turn",
+           "lane_change",
+           "curve",
+           "lane_departure"
+          ]
+         },
+         "t_start": {
+          "type": "number"
+         },
+         "t_end": {
+          "type": "number"
+         },
+         "side": {
+          "type": "string",
+          "enum": [
+           "left",
+           "right",
+           ""
+          ]
+         },
+         "detail": {
+          "type": "string",
+          "enum": [
+           "",
+           "blinker",
+           "full_stop",
+           "late_blinker",
+           "no_blinker",
+           "no_stop",
+           "rolling_stop"
+          ]
+         },
+         "claims": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "seq": {
+             "type": "integer"
+            },
+            "field": {
+             "type": "string",
+             "enum": [
+              "mph",
+              "steer",
+              "accel",
+              "offset_m",
+              "blinker",
+              "standstill",
+              "brake",
+              "gear",
+              "lane_valid",
+              "departure",
+              "vision_stop_sign",
+              "frame_check"
+             ]
+            },
+            "value": {
+             "type": "string",
+             "description": "as the tool showed it, written as text: \"5.2\", \"left\", \"true\", \"null\""
+            }
+           },
+           "required": [
+            "seq",
+            "field",
+            "value"
+           ]
+          }
+         },
+         "reason": {
+          "type": "string",
+          "description": "one or two sentences, no numbers (the claims carry them)"
+         }
+        },
+        "required": [
+         "verdict",
+         "type",
+         "t_start",
+         "t_end",
+         "side",
+         "detail",
+         "claims",
+         "reason"
+        ]
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "look_at_frames",
+       "description": "Ask a vision-language model a question about up to 4 camera frames, given by seq.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "seqs": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          }
+         },
+         "question": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "seqs",
+         "question"
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "response": {
+    "id": "chatcmpl-82c66562e2e7305c",
+    "choices": [
+     {
+      "finish_reason": "tool_calls",
+      "index": 0,
+      "logprobs": null,
+      "message": {
+       "content": null,
+       "refusal": null,
+       "role": "assistant",
+       "annotations": null,
+       "audio": null,
+       "function_call": null,
+       "tool_calls": [
+        {
+         "id": "chatcmpl-tool-91b000f8f58efe90",
+         "function": {
+          "arguments": "{\"seqs\": [2637, 2648, 2652, 2666], \"question\": \"Is there a stop sign visible in these frames?\"}",
+          "name": "look_at_frames"
+         },
+         "type": "function"
+        }
+       ],
+       "reasoning": "We need to see if actual stop occurred. The min speed appears around 1.1 mph (~0.5 m/s) at 176.07 sec, still >0. No full stop. It slowed but didn't reach 0. So rolling_stop is correct. Need verify sign detection: we saw signs entries with \"stop:\" scores. Confirm sign present. Use look_at_frames maybe. Provide claims: sign detection true at some seq. Also show speed not zero. Provide reason.",
+       "reasoning_content": "We need to see if actual stop occurred. The min speed appears around 1.1 mph (~0.5 m/s) at 176.07 sec, still >0. No full stop. It slowed but didn't reach 0. So rolling_stop is correct. Need verify sign detection: we saw signs entries with \"stop:\" scores. Confirm sign present. Use look_at_frames maybe. Provide claims: sign detection true at some seq. Also show speed not zero. Provide reason."
+      },
+      "stop_reason": null,
+      "token_ids": null,
+      "routed_experts": null
+     }
+    ],
+    "created": 1793119724,
+    "model": "nvidia/nemotron-3-super-120b-a12b",
+    "object": "chat.completion",
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.1.dev1+g5001743e3-tp2-05adddbc",
+    "usage": {
+     "completion_tokens": 171,
+     "prompt_tokens": 4076,
+     "total_tokens": 4247,
+     "completion_tokens_details": {
+      "accepted_prediction_tokens": null,
+      "audio_tokens": null,
+      "reasoning_tokens": 103,
+      "rejected_prediction_tokens": null
+     },
+     "prompt_tokens_details": {
+      "audio_tokens": null,
+      "cached_tokens": 2464,
+      "created_cache_tokens": 0,
+      "multimodal_tokens": null
+     },
+     "prompt_cache_hit_tokens": 2464,
+     "prompt_cache_miss_tokens": 1612
+    },
+    "prompt_logprobs": null,
+    "prompt_token_ids": null,
+    "prompt_text": null,
+    "kv_transfer_params": null,
+    "ec_transfer_params": null,
+    "metrics": null
+   }
+  },
+  {
+   "sha256": "0e53ca058115636cc4e7f609d79d6bda025d832956759e7950c7657b04e90f2c",
+   "request": {
+    "model": "nvidia/Nemotron-3.5-Super-VL",
+    "temperature": 0,
+    "max_tokens": 400,
+    "messages": [
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Dashcam frames from a car driving in the US (camera behind the windshield, the car's hood at the bottom). Answer briefly and factually; say so if you can't tell. Answer for each frame separately, one line per frame starting with its label, e.g. \"Frame 2720: ...\".\n\nQuestion: Is there a stop sign visible in these frames?"
+       },
+       {
+        "type": "text",
+        "text": "Frame 2637 (t = 170.71 s):"
+       },
+       {
+        "type": "image_url",
+        "sha256": "dd6cb6aed365a4106d3a63d5adb129abddf6be3629a32ce95f2d0b98b9d11610"
+       },
+       {
+        "type": "text",
+        "text": "Frame 2648 (t = 171.41 s):"
+       },
+       {
+        "type": "image_url",
+        "sha256": "da94efa61022518053f651f21ae9f4624d8f41f80791d4ee806e7ba576614743"
+       },
+       {
+        "type": "text",
+        "text": "Frame 2652 (t = 171.71 s):"
+       },
+       {
+        "type": "image_url",
+        "sha256": "983d84aae6db5074a686403e84d5cb0a96ddbd7ac2f3f10fe45635b85f5622e4"
+       },
+       {
+        "type": "text",
+        "text": "Frame 2666 (t = 172.67 s):"
+       },
+       {
+        "type": "image_url",
+        "sha256": "48285a17d9bf54c4e5c5d9aff236bee1dfc638b3311c3edd924952374c247538"
+       }
+      ]
+     }
+    ],
+    "chat_template_kwargs": {
+     "enable_thinking": false
+    }
+   },
+   "response": {
+    "id": "chatcmpl-bcc5ad485164fb39",
+    "choices": [
+     {
+      "finish_reason": "stop",
+      "index": 0,
+      "logprobs": null,
+      "message": {
+       "content": "Frame 2637: Yes\nFrame 2648: Yes\nFrame 2652: Yes\nFrame 2666: Yes",
+       "refusal": null,
+       "role": "assistant",
+       "annotations": null,
+       "audio": null,
+       "function_call": null,
+       "tool_calls": null,
+       "reasoning_content": null
+      },
+      "stop_reason": null,
+      "token_ids": null,
+      "routed_experts": null
+     }
+    ],
+    "created": 1793119727,
+    "model": "nvidia/Nemotron-3.5-Super-VL",
+    "object": "chat.completion",
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.1.dev1+g1bed5fc81-tp2-9705eecb",
+    "usage": {
+     "completion_tokens": 36,
+     "prompt_tokens": 1716,
+     "total_tokens": 1752,
+     "completion_tokens_details": {
+      "accepted_prediction_tokens": null,
+      "audio_tokens": null,
+      "reasoning_tokens": 0,
+      "rejected_prediction_tokens": null
+     },
+     "prompt_tokens_details": {
+      "audio_tokens": null,
+      "cached_tokens": 0,
+      "created_cache_tokens": 0,
+      "multimodal_tokens": {
+       "image": 1528
+      }
+     }
+    },
+    "prompt_logprobs": null,
+    "prompt_token_ids": null,
+    "prompt_text": null,
+    "kv_transfer_params": null,
+    "ec_transfer_params": null,
+    "metrics": null
+   }
+  },
+  {
+   "sha256": "3ed5a402c24ed09a684abaf2b70791a4c503650a0c3e8572cceafc9d919e92dd",
+   "request": {
+    "model": "nvidia/nemotron-3-super-120b-a12b",
+    "temperature": 0,
+    "max_tokens": 4096,
+    "messages": [
+     {
+      "role": "system",
+      "content": "You review candidate driving events that simple rules found in a recorded drive (front camera and CAN bus of a car in the US). For each candidate, decide whether it really happened as described: confirm it, correct it (type, times, side or detail), or reject it. Cite the samples that prove your answer.\n\nData. Times are seconds since the first frame. get_window returns a table, about 3 frames per second:\nseq = frame number, t = time, can_row = timestamp_ns of the CAN row used, mph = vehicle speed,\nsteer = steering wheel angle in degrees (positive = left, a turn at an intersection is 150-450),\nblinker = left / right / null, standstill = the car's Standstill flag (NOT proof the car stopped: it can be on\nat 4 mph; use mph, 0.0 means stopped), brake = brake pedal pressed, gear = P/R/N/D, accel = m/s2,\nlane_valid = vision found both lane lines, offset_m = car offset from the lane centre (positive = right of it),\ndeparture = vision says the car is drifting out of its lane (left / right / null), signs = signs vision read\n(\"stop:-3.79\" = stop sign, detector score).\n\nEvent definitions (the same ones the human labeller used):\n\nOnly label **driving on roads**. Anything inside a parking lot or driveway (slow manoeuvring, reversing,\nparked) is `no`. Turning from the road into a parking lot, or out of it onto the road, is a `turn`.\n\n| type | what | t_start \u2192 t_end | side | detail |\n|---|---|---|---|---|\n| `stop_sign` | approaching a stop sign | first moment the sign is readable on screen \u2192 car moving again past the line | (empty) | `full_stop` (speed reached 0), `rolling_stop` (slowed, never 0), `no_stop` |\n| `other_stop` | stopping for anything else: traffic, light, pedestrian, yielding | start of braking for it \u2192 moving again | (empty) | (empty) |\n| `turn` | changing road at an intersection, or road \u2194 driveway / parking entrance | steering starts \u2192 wheel straight on the new road | `left` / `right` | `blinker` (on before steering started), `late_blinker` (only after), `no_blinker` |\n| `lane_change` | moving to the next lane on the same road | starts drifting \u2192 settled in the new lane | `left` / `right` | as for `turn` |\n| `curve` | the road bends and you follow it (no intersection), clearly noticeable | steering starts \u2192 straight again | `left` / `right` | (empty) |\n| `lane_departure` | a wheel touches or crosses a lane line or the road edge **without** meaning to change lane | wheel reaches the line \u2192 back in the lane | `left` / `right` | (empty) |\n\nHow to decide:\n- Reject only what did not happen as an event of any type (no stop sign there, parking-lot manoeuvring, a\n  departure with no line). If it happened differently, correct it: a stop sign the car did not stop at is a\n  stop_sign with detail no_stop, not a rejection.\n- Reject manoeuvring inside a parking lot or driveway: walking pace, back-and-forth steering, gear changes to R\n  or P. Speed alone is not enough: turns at intersections are often 5-12 mph, especially after a stop.\n- Vision can be wrong (false stop signs, lane lines found where there are none). When a candidate depends on\n  vision (a stop sign, a lane departure), check the frames with look_at_frames before confirming. Ask a\n  specific question and pass the frames that matter (e.g. where the sign was detected, or where departure\n  was flagged). rerun_vision gives every frame of a short window if the 3 fps rows are not enough.\n- A lane_departure needs a visible lane line or road edge that a wheel touches or crosses.\n- look_at_frames is conservative about lane lines (measured on 95 hand-labelled frames of this drive): when\n  it says lines are visible it was always right, but it missed three quarters of the lines that were there.\n  So \"no lines\" from it is weak evidence; ask a specific question (where is the car relative to the line?).\n- Usually: get_window once, then look_at_frames if vision is involved, then emit_event.\n\nemit_event: give the event as it really happened, per the definitions. claims = 2 to 6 samples from the tool\noutputs that support it: {\"seq\": frame, \"field\": one of the row fields above or \"vision_stop_sign\", \"value\":\nexactly as the tool showed it, as text}. Two extra fields: \"vision_stop_sign\" (did the sign reader read a stop\nsign in that frame: \"true\" / \"false\") and \"frame_check\" (value = a quote from look_at_frames' answer about that\nframe). A validator checks every claim against the source data, and checks the\nstop detail, blinker detail and side against the CAN log. If it returns errors, fix the event and call\nemit_event again."
+     },
+     {
+      "role": "user",
+      "content": "Candidate:\n{\"id\": \"c11\", \"type\": \"stop_sign\", \"t_start\": 170.71, \"t_end\": 176.07, \"side\": \"\", \"detail\": \"rolling_stop\", \"rule\": \"stop sign seen 170.7-173.0 s, Standstill flag 174.0-176.1 s; slowest 0.5572 m/s at 176.1 s\", \"stats\": {\"min_speed_mps\": 0.56, \"max_speed_mps\": 3.43, \"max_left_steer_deg\": 14.8, \"max_right_steer_deg\": 3.1, \"blinker\": [\"right\"], \"gear\": [\"D\"]}, \"key_seqs\": [2637, 2648, 2652, 2657, 2658, 2662, 2666, 2672]}"
+     },
+     {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+       {
+        "id": "chatcmpl-tool-b42df37a905baaa8",
+        "type": "function",
+        "function": {
+         "arguments": "{\"t_start\": 170, \"t_end\": 177}",
+         "name": "get_window"
+        }
+       }
+      ]
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "chatcmpl-tool-b42df37a905baaa8",
+      "content": "{\"columns\": [\"seq\", \"t\", \"can_row\", \"mph\", \"steer\", \"blinker\", \"standstill\", \"brake\", \"gear\", \"accel\", \"lane_valid\", \"offset_m\", \"departure\", \"signs\"], \"rows\": [[2627, 170.01, 4719275846733, 9.2, -5.4, \"right\", false, true, \"D\", -0.82, false, null, null, []], [2633, 170.41, 4719675897266, 8.8, -4.8, \"right\", false, true, \"D\", -0.8, false, null, null, []], [2637, 170.71, 4719971735937, 8.5, -3.1, \"right\", false, true, \"D\", -0.88, true, -1.58, \"left\", [\"stop:0.10\"]], [2642, 171.04, 4720307672624, 7.2, -2.4, \"right\", false, true, \"D\", -0.8, true, 0.25, null, []], [2648, 171.41, 4720673742826, 7.0, -1.3, \"right\", false, true, \"D\", -0.8, false, null, null, [\"stop:0.27\"]], [2652, 171.71, 4720975803692, 6.0, 1.3, \"right\", false, true, \"D\", -0.72, true, -0.46, \"left\", [\"stop:0.35\"]], [2657, 172.01, 4721265569430, 5.7, 2.1, \"right\", false, true, \"D\", -0.67, true, -1.19, \"left\", [\"stop:0.11\"]], [2658, 172.04, 4721308593117, 5.7, 2.8, \"right\", false, true, \"D\", -0.69, true, -1.28, \"left\", [\"stop:0.39\"]], [2662, 172.34, 4721608122051, 5.2, 4.2, \"right\", false, true, \"D\", -0.48, true, -0.5, \"left\", [\"stop:0.72\"]], [2666, 172.68, 4721939930685, 4.8, 11.2, \"right\", false, true, \"D\", -0.27, true, -0.69, \"left\", [\"stop:0.08\"]], [2672, 173.04, 4722303520294, 4.8, 14.8, \"right\", false, true, \"D\", -0.14, false, null, null, [\"stop:0.13\"]], [2677, 173.34, 4722607602473, 4.7, 11.5, \"right\", false, true, \"D\", -0.08, false, null, null, []], [2681, 173.67, 4722940541974, 4.5, 9.4, \"right\", false, true, \"D\", -0.26, false, null, null, []], [2687, 174.04, 4723307161866, 4.3, 9.4, \"right\", true, true, \"D\", -0.47, false, null, null, []], [2692, 174.34, 4723603911459, 3.9, 9.4, \"right\", true, true, \"D\", -0.77, false, null, null, []], [2698, 174.71, 4723973990405, 3.3, 9.4, \"right\", true, true, \"D\", -0.9, false, null, null, []], [2704, 175.01, 4724273898188, 2.6, 9.4, \"right\", true, true, \"D\", -0.83, false, null, null, []], [2710, 175.34, 4724604555567, 1.7, 9.4, \"right\", true, true, \"D\", -0.65, false, null, null, []], [2714, 175.67, 4724923075097, 1.5, 9.4, \"right\", true, true, \"D\", -0.26, false, null, null, []], [2720, 176.07, 4725323584316, 1.1, 9.0, \"right\", true, false, \"D\", 0.09, false, null, null, []], [2725, 176.37, 4725637365955, 1.6, 9.1, \"right\", false, false, \"D\", 0.31, false, null, null, []], [2731, 176.71, 4725966798772, 1.7, 9.1, \"right\", false, false, \"D\", 0.5, false, null, null, []]]}"
+     },
+     {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+       {
+        "id": "chatcmpl-tool-91b000f8f58efe90",
+        "type": "function",
+        "function": {
+         "arguments": "{\"seqs\": [2637, 2648, 2652, 2666], \"question\": \"Is there a stop sign visible in these frames?\"}",
+         "name": "look_at_frames"
+        }
+       }
+      ]
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "chatcmpl-tool-91b000f8f58efe90",
+      "content": "{\"seqs\": [2637, 2648, 2652, 2666], \"answer\": \"Frame 2637: Yes\\nFrame 2648: Yes\\nFrame 2652: Yes\\nFrame 2666: Yes\"}"
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "function": {
+       "name": "get_window",
+       "description": "Fused timeline rows between two drive times (max 60 s; long windows are thinned to 60 rows).",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "t_start": {
+          "type": "number"
+         },
+         "t_end": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "t_start",
+         "t_end"
+        ]
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "rerun_vision",
+       "description": "Run the lane and sign pipeline on every frame (15 fps) between two drive times (max 3.0 s). Rows as in get_window.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "t_start": {
+          "type": "number"
+         },
+         "t_end": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "t_start",
+         "t_end"
+        ]
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "emit_event",
+       "description": "Your final answer for this candidate.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "verdict": {
+          "type": "string",
+          "enum": [
+           "confirmed",
+           "corrected",
+           "rejected"
+          ]
+         },
+         "type": {
+          "type": "string",
+          "enum": [
+           "stop_sign",
+           "other_stop",
+           "turn",
+           "lane_change",
+           "curve",
+           "lane_departure"
+          ]
+         },
+         "t_start": {
+          "type": "number"
+         },
+         "t_end": {
+          "type": "number"
+         },
+         "side": {
+          "type": "string",
+          "enum": [
+           "left",
+           "right",
+           ""
+          ]
+         },
+         "detail": {
+          "type": "string",
+          "enum": [
+           "",
+           "blinker",
+           "full_stop",
+           "late_blinker",
+           "no_blinker",
+           "no_stop",
+           "rolling_stop"
+          ]
+         },
+         "claims": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "seq": {
+             "type": "integer"
+            },
+            "field": {
+             "type": "string",
+             "enum": [
+              "mph",
+              "steer",
+              "accel",
+              "offset_m",
+              "blinker",
+              "standstill",
+              "brake",
+              "gear",
+              "lane_valid",
+              "departure",
+              "vision_stop_sign",
+              "frame_check"
+             ]
+            },
+            "value": {
+             "type": "string",
+             "description": "as the tool showed it, written as text: \"5.2\", \"left\", \"true\", \"null\""
+            }
+           },
+           "required": [
+            "seq",
+            "field",
+            "value"
+           ]
+          }
+         },
+         "reason": {
+          "type": "string",
+          "description": "one or two sentences, no numbers (the claims carry them)"
+         }
+        },
+        "required": [
+         "verdict",
+         "type",
+         "t_start",
+         "t_end",
+         "side",
+         "detail",
+         "claims",
+         "reason"
+        ]
+       }
+      }
+     },
+     {
+      "type": "function",
+      "function": {
+       "name": "look_at_frames",
+       "description": "Ask a vision-language model a question about up to 4 camera frames, given by seq.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "seqs": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          }
+         },
+         "question": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "seqs",
+         "question"
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "response": {
+    "id": "chatcmpl-8a439047e886eb2a",
+    "choices": [
+     {
+      "finish_reason": "tool_calls",
+      "index": 0,
+      "logprobs": null,
+      "message": {
+       "content": null,
+       "refusal": null,
+       "role": "assistant",
+       "annotations": null,
+       "audio": null,
+       "function_call": null,
+       "tool_calls": [
+        {
+         "id": "chatcmpl-tool-a9299f3c83d100aa",
+         "function": {
+          "arguments": "{\"verdict\": \"confirmed\", \"type\": \"stop_sign\", \"t_start\": 170.71, \"t_end\": 176.07, \"side\": \"\", \"detail\": \"rolling_stop\", \"claims\": [{\"seq\": 2637, \"field\": \"vision_stop_sign\", \"value\": \"true\"}, {\"seq\": 2720, \"field\": \"mph\", \"value\": \"1.1\"}, {\"seq\": 2720, \"field\": \"standstill\", \"value\": \"true\"}, {\"seq\": 2637, \"field\": \"blinker\", \"value\": \"right\"}], \"reason\": \"The stop sign was continuously visible and the car slowed but never reached zero speed, with the standstill flag active while moving slowly, indicating a rolling stop.\"}",
+          "name": "emit_event"
+         },
+         "type": "function"
+        }
+       ],
+       "reasoning": "We need to determine actual event: The car slowed but never stopped (min speed 1.1 mph ~0.5 m/s). It had standstill flag true from 174.04 to 176.07 but speed >0. So it's a rolling stop. Confirm as stop_sign with detail rolling_stop. Need claims: show sign detection, speed not zero, standstill flag true maybe. Provide seqs: 2637 sign, 2720 speed 1.1 mph, standstill true. Also maybe show blinker right. Provide reason.",
+       "reasoning_content": "We need to determine actual event: The car slowed but never stopped (min speed 1.1 mph ~0.5 m/s). It had standstill flag true from 174.04 to 176.07 but speed >0. So it's a rolling stop. Confirm as stop_sign with detail rolling_stop. Need claims: show sign detection, speed not zero, standstill flag true maybe. Provide seqs: 2637 sign, 2720 speed 1.1 mph, standstill true. Also maybe show blinker right. Provide reason."
+      },
+      "stop_reason": null,
+      "token_ids": null,
+      "routed_experts": null
+     }
+    ],
+    "created": 1793119730,
+    "model": "nvidia/nemotron-3-super-120b-a12b",
+    "object": "chat.completion",
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": "vllm-0.1.dev1+g5001743e3-tp2-05adddbc",
+    "usage": {
+     "completion_tokens": 353,
+     "prompt_tokens": 4227,
+     "total_tokens": 4580,
+     "completion_tokens_details": {
+      "accepted_prediction_tokens": null,
+      "audio_tokens": null,
+      "reasoning_tokens": 125,
+      "rejected_prediction_tokens": null
+     },
+     "prompt_tokens_details": {
+      "audio_tokens": null,
+      "cached_tokens": 0,
+      "created_cache_tokens": 0,
+      "multimodal_tokens": null
+     },
+     "prompt_cache_hit_tokens": 0,
+     "prompt_cache_miss_tokens": 4227
+    },
+    "prompt_logprobs": null,
+    "prompt_token_ids": null,
+    "prompt_text": null,
+    "kv_transfer_params": null,
+    "ec_transfer_params": null,
+    "metrics": null
+   }
+  }
+ ]
+}

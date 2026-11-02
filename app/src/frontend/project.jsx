@@ -148,6 +148,7 @@ const AGENT_TOOLS = [
   { key: 'requirement-status', label: 'Get requirement status', inputs: ['requirement'] },
   { key: 'drive-summary', label: 'Get drive summary', inputs: ['session'] },
   { key: 'look-at-frames', label: 'Look at event frames (live, capped)', inputs: ['issueKey', 'question'] },
+  { key: 'review-candidate', label: 'Review an event with the agent (live job)', inputs: ['issueKey', 'start'] },
 ];
 const NUMERIC = ['tFrom', 'tTo', 'limit', 't0', 't1'];
 // Inputs with a closed vocabulary are dropdowns (the same lists the tools validate against).
@@ -158,6 +159,7 @@ const ENUMS = {
   agentVerdict: ['confirmed', 'corrected', 'rejected', 'unverified'],
   simulation: ['pass', 'fail', 'unknown'],
   requirement: ['REQ-STOP-01', 'REQ-TURN-01'],
+  start: ['true', 'false'],
 };
 
 /** Try the agent's tools without Rovo: pick one, fill its inputs, see the JSON the agent would get. */

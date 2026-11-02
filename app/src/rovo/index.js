@@ -14,6 +14,7 @@ import { EVENT_TYPES, eventTitle } from '../lib/vocab';
 import { REQUIREMENTS } from '../lib/requirements';
 import { driveProgress, eventStage } from '../lifecycle';
 import { askFrames } from '../nemotron';
+import { canReview, getRun, startRun } from '../agent/run';
 import { eventRequirements, requirementPanel } from '../requirements';
 import { eventSimulation } from '../sim';
 
@@ -169,6 +170,54 @@ export async function eventEvidence(payload) {
         metrics: Object.fromEntries(c.criteria.map((k) => [k.metric, k.value])) })),
     } : null,
     key_frames: ev.frames.map((f) => ({ seq: f.seq, file: f.file, t_s: f.t_s })),
+    live_agent_run: liveRunSummary(await getRun(prop.session, prop.eventId)),
+  };
+}
+
+/** The latest live agent run of an event, in the shape the Rovo agent reads. */
+function liveRunSummary(run) {
+  if (!run) return null;
+  const r = run.result;
+  return {
+    status: run.status, queued_at: run.queuedAt, finished_at: run.finishedAt || null, turn: run.turn, nemotron_calls: run.calls,
+    error: run.error || null,
+    result: r ? {
+      verdict: r.verdict, said: r.verdict === 'unverified' ? null : eventTitle({ ...r, t_start: Number(r.t_start) }),
+      validation: r.validation, reason: r.reason, turns: r.turns || null,
+      claims: (r.claims || []).map((c) => ({ field: c.field, value: c.value, t_s: c.t_s, frame: c.frame, can_row: c.can_row })),
+      vision_checks: (r.frames_checked || []).map((f) => ({ frames: f.seqs, question: f.question, answer: f.answer })),
+    } : null,
+    recorded_run: run.recorded || null,
+    same_as_recorded: run.status === 'done' ? Boolean(run.sameAsRecorded) : null,
+  };
+}
+
+/**
+ * review-candidate: run the Nemotron review agent on one event again, live (an async job, a few minutes),
+ * or report the latest run. start=false only reads. Never changes the issue or the human label.
+ */
+export async function reviewCandidate(payload, context) {
+  const issueKey = String(payload?.issueKey || '').toUpperCase();
+  const prop = await eventProp(issueKey);
+  if (!prop) return fail(`${issueKey || 'issueKey'} is not a drive event issue (e.g. SCRUM-28).`);
+  const start = !(payload?.start === false || String(payload?.start).toLowerCase() === 'false');
+  let run = await getRun(prop.session, prop.eventId);
+  const busy = run && ['queued', 'running'].includes(run.status);
+  if (start && !busy) {
+    const can = canReview(prop.session, prop.eventId);
+    if (!can.ok) return fail(can.why);
+    try {
+      run = await startRun({ session: prop.session, eventId: prop.eventId, accountId: context?.principal?.accountId });
+    } catch (err) {
+      return fail(err.message);
+    }
+  }
+  return {
+    issueKey, eventId: prop.eventId,
+    live_agent_run: liveRunSummary(run),
+    note: run && ['queued', 'running'].includes(run.status)
+      ? 'The review runs in the background (usually 1-3 minutes). Call review-candidate again with start=false to read the result.'
+      : 'A live run never changes the issue; the recorded agent verdict and the human label stay as they are.',
   };
 }
 

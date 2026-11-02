@@ -210,6 +210,71 @@ const KeyFrames = ({ frames }) => {
   );
 };
 
+/**
+ * Run the Nemotron review agent on this event again, live (an async job; src/agent/run.js), and show the
+ * result next to the recorded run. It never changes the issue: the human label stays the truth.
+ */
+const LiveAgentRun = ({ initial, recordedTitle }) => {
+  const [run, setRun] = useState(initial?.run || null);
+  const [budget, setBudget] = useState(null);
+  const [error, setError] = useState(null);
+  const [starting, setStarting] = useState(false);
+  const active = run && ['queued', 'running'].includes(run.status);
+  useEffect(() => {
+    if (!active) return undefined;
+    const timer = setTimeout(async () => {
+      const r = await invoke('agentReviewStatus');
+      if (r?.error) setError(r.error); else { setRun(r.run); setBudget(r.budget); }
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [run]);
+  const start = async () => {
+    setStarting(true); setError(null);
+    const r = await invoke('startAgentReview');
+    if (r?.error) setError(r.error); else setRun(r.run);
+    setStarting(false);
+  };
+  if (!initial?.can?.ok) return <Text size="small">{`Live review not available: ${initial?.can?.why || 'unknown reason'}`}</Text>;
+  const res = run?.result;
+  const resTitle = res && res.verdict !== 'unverified' ? eventTitle({ ...res, t_start: Number(res.t_start) }) : null;
+  return (
+    <Stack space="space.100">
+      <Heading size="xsmall">Live agent run</Heading>
+      <Text size="small">
+        Runs the same Nemotron agent again: up to 8 turns with get_window, look_at_frames and emit_event, every
+        claim checked by the validator. Takes 1–3 minutes in the background and uses up to 12 of the 50 daily
+        Nemotron calls. The issue and your label don't change.
+      </Text>
+      <Inline space="space.100" alignBlock="center">
+        <Button onClick={start} isDisabled={starting || active}>
+          {active ? 'Running…' : starting ? 'Starting…' : run ? 'Run the agent again' : 'Run the agent live'}
+        </Button>
+        {active && <Spinner size="small" />}
+        {active && <Text size="small">{`${run.status} · turn ${run.turn || 0} · ${run.calls || 0} Nemotron calls`}</Text>}
+        {budget && <Text size="small">{`${budget.left} of ${budget.cap} calls left today`}</Text>}
+      </Inline>
+      {error && <SectionMessage appearance="warning"><Text>{error}</Text></SectionMessage>}
+      {run?.status === 'failed' && <SectionMessage appearance="warning"><Text>{`The run failed: ${run.error}`}</Text></SectionMessage>}
+      {run?.status === 'done' && res && (
+        <SectionMessage appearance={run.sameAsRecorded ? 'success' : 'warning'}
+          title={run.sameAsRecorded ? 'Same answer as the recorded run' : 'Different from the recorded run'}>
+          <Inline space="space.100" shouldWrap>
+            <Lozenge appearance={AGENT_APPEARANCE[res.verdict] || 'default'}>{`live: ${res.verdict}`}</Lozenge>
+            {resTitle && <Text><Strong>{resTitle}</Strong></Text>}
+            <Lozenge>{`validator: ${res.validation}`}</Lozenge>
+          </Inline>
+          <Text>{res.reason}</Text>
+          <Text size="small">{`Recorded run: ${recordedTitle}. ${res.turns ? `${res.turns} turns · ` : ''}${run.calls} Nemotron calls · ${Math.round(run.seconds || 0)} s · finished ${(run.finishedAt || '').slice(0, 16).replace('T', ' ')} UTC`}</Text>
+        </SectionMessage>
+      )}
+      {run?.status === 'done' && res?.claims?.length > 0 && <DynamicTable {...claimsTable(res.claims)} />}
+      {run?.status === 'done' && (res?.frames_checked || []).map((fc, i) => (
+        <Text key={i} size="small">{`${fc.question} → ${fc.answer} (live)`}</Text>
+      ))}
+    </Stack>
+  );
+};
+
 const EventView = ({ data, reload }) => {
   const { prop, event: e } = data;
   const [busy, setBusy] = useState(false);
@@ -319,6 +384,8 @@ const EventView = ({ data, reload }) => {
                 <Text size="small">{`${recheck.model} · ${recheck.tokens ?? '?'} tokens · ${recheck.seconds.toFixed(1)} s`}</Text>
               </SectionMessage>
             )}
+            <LiveAgentRun initial={data.agentRun}
+              recordedTitle={`${e.verdict}${e.verdict === 'unverified' ? '' : `: ${eventTitle({ ...e, t_start: e.t_start })}`}`} />
           </Stack>
         </TabPanel>
       </Tabs>

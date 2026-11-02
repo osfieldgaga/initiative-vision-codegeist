@@ -1,0 +1,2840 @@
+[
+ {
+  "id": "c01",
+  "verdict": "rejected",
+  "type": "other_stop",
+  "t_start": 0,
+  "t_end": 56,
+  "side": "",
+  "detail": "",
+  "reason": "The car was stationary then moved slowly without braking for a traffic or obstacle stop; no other_stop event occurred.",
+  "claims": [
+   {
+    "seq": 514,
+    "field": "mph",
+    "value": "2.3",
+    "t_s": 32.083,
+    "frame": "00000514_4581349695000.jpg",
+    "can_row": 4581339019633
+   },
+   {
+    "seq": 514,
+    "field": "brake",
+    "value": "false",
+    "t_s": 32.083,
+    "frame": "00000514_4581349695000.jpg",
+    "can_row": 4581339019633
+   },
+   {
+    "seq": 0,
+    "field": "standstill",
+    "value": "true",
+    "t_s": 0.0,
+    "frame": "00000000_4549267007000.jpg",
+    "can_row": 4549267279072
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c01",
+   "type": "other_stop",
+   "t_start": 0,
+   "t_end": 56.0,
+   "side": "",
+   "detail": "",
+   "rule": "Standstill flag 0.0-56.0 s, no stop sign seen",
+   "stats": {
+    "min_speed_mps": 0.0,
+    "max_speed_mps": 2.14,
+    "max_left_steer_deg": 152.8,
+    "max_right_steer_deg": 93.4,
+    "blinker": [],
+    "gear": [
+     "N",
+     "D"
+    ]
+   },
+   "key_seqs": []
+  }
+ },
+ {
+  "id": "c02",
+  "verdict": "confirmed",
+  "type": "turn",
+  "t_start": 33.68,
+  "t_end": 35.35,
+  "side": "left",
+  "detail": "no_blinker",
+  "reason": "The steering wheel turned left past 90\u00b0 and returned toward center, indicating a left turn, while the blinker remained off throughout.",
+  "claims": [
+   {
+    "seq": 538,
+    "field": "steer",
+    "value": "121.6",
+    "t_s": 33.682,
+    "frame": "00000538_4582948839000.jpg",
+    "can_row": 4582947880557
+   },
+   {
+    "seq": 542,
+    "field": "steer",
+    "value": "152.8",
+    "t_s": 34.015,
+    "frame": "00000542_4583281991000.jpg",
+    "can_row": 4583281790324
+   },
+   {
+    "seq": 542,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 34.015,
+    "frame": "00000542_4583281991000.jpg",
+    "can_row": 4583281790324
+   },
+   {
+    "seq": 559,
+    "field": "steer",
+    "value": "100.8",
+    "t_s": 35.048,
+    "frame": "00000559_4584314770000.jpg",
+    "can_row": 4584314455744
+   },
+   {
+    "seq": 565,
+    "field": "steer",
+    "value": "92.3",
+    "t_s": 35.348,
+    "frame": "00000565_4584614611000.jpg",
+    "can_row": 4584612707226
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c02",
+   "type": "turn",
+   "t_start": 33.68,
+   "t_end": 35.35,
+   "side": "left",
+   "detail": "no_blinker",
+   "rule": "steering past 90 deg 33.7-35.3 s; left blinker not on",
+   "stats": {
+    "min_speed_mps": 1.54,
+    "max_speed_mps": 1.94,
+    "max_left_steer_deg": 152.8,
+    "max_right_steer_deg": -92.3,
+    "blinker": [],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    542
+   ]
+  }
+ },
+ {
+  "id": "c03",
+  "verdict": "rejected",
+  "type": "turn",
+  "t_start": 38.01,
+  "t_end": 38.38,
+  "side": "right",
+  "detail": "no_blinker",
+  "reason": "Steering stayed right-turned throughout and did not return to centre, so the maneuver was not a completed turn.",
+  "claims": [
+   {
+    "seq": 605,
+    "field": "steer",
+    "value": "-93.4",
+    "t_s": 38.013,
+    "frame": "00000605_4587279853000.jpg",
+    "can_row": 4587276561879
+   },
+   {
+    "seq": 610,
+    "field": "steer",
+    "value": "-92.2",
+    "t_s": 38.379,
+    "frame": "00000610_4587646310000.jpg",
+    "can_row": 4587645916656
+   },
+   {
+    "seq": 605,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 38.013,
+    "frame": "00000605_4587279853000.jpg",
+    "can_row": 4587276561879
+   },
+   {
+    "seq": 610,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 38.379,
+    "frame": "00000610_4587646310000.jpg",
+    "can_row": 4587645916656
+   },
+   {
+    "seq": 605,
+    "field": "gear",
+    "value": "D",
+    "t_s": 38.013,
+    "frame": "00000605_4587279853000.jpg",
+    "can_row": 4587276561879
+   },
+   {
+    "seq": 610,
+    "field": "gear",
+    "value": "D",
+    "t_s": 38.379,
+    "frame": "00000610_4587646310000.jpg",
+    "can_row": 4587645916656
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 4,
+  "candidate": {
+   "id": "c03",
+   "type": "turn",
+   "t_start": 38.01,
+   "t_end": 38.38,
+   "side": "right",
+   "detail": "no_blinker",
+   "rule": "steering past 90 deg 38.0-38.4 s; right blinker not on",
+   "stats": {
+    "min_speed_mps": 2.09,
+    "max_speed_mps": 2.13,
+    "max_left_steer_deg": -92.2,
+    "max_right_steer_deg": 93.4,
+    "blinker": [],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    605
+   ]
+  }
+ },
+ {
+  "id": "c04",
+  "verdict": "corrected",
+  "type": "other_stop",
+  "t_start": 52.34,
+  "t_end": 57,
+  "side": "",
+  "detail": "",
+  "reason": "The car was stationary (mph 0.0) from the start until around 57.0 s, after which it began moving slowly, so the other_stop ends when motion resumes.",
+  "claims": [
+   {
+    "seq": 818,
+    "field": "mph",
+    "value": "0.0",
+    "t_s": 52.705,
+    "frame": "00000818_4601971957000.jpg",
+    "can_row": 4601971941261
+   },
+   {
+    "seq": 818,
+    "field": "standstill",
+    "value": "true",
+    "t_s": 52.705,
+    "frame": "00000818_4601971957000.jpg",
+    "can_row": 4601971941261
+   },
+   {
+    "seq": 884,
+    "field": "mph",
+    "value": "1.2",
+    "t_s": 57.003,
+    "frame": "00000884_4606269657000.jpg",
+    "can_row": 4606269878465
+   },
+   {
+    "seq": 884,
+    "field": "standstill",
+    "value": "false",
+    "t_s": 57.003,
+    "frame": "00000884_4606269657000.jpg",
+    "can_row": 4606269878465
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c04",
+   "type": "other_stop",
+   "t_start": 52.34,
+   "t_end": 66.7,
+   "side": "",
+   "detail": "",
+   "rule": "Standstill flag 57.3-66.7 s, no stop sign seen",
+   "stats": {
+    "min_speed_mps": 0.0,
+    "max_speed_mps": 1.85,
+    "max_left_steer_deg": 123.9,
+    "max_right_steer_deg": 298.7,
+    "blinker": [],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": []
+  }
+ },
+ {
+  "id": "c05",
+  "verdict": "rejected",
+  "type": "turn",
+  "t_start": 56.34,
+  "t_end": 58.03,
+  "side": "left",
+  "detail": "no_blinker",
+  "reason": "The maneuver occurs at very low speed (\u22481\u202fmph) typical of parking\u2011lot or driveway movement, not a road turn.",
+  "claims": [
+   {
+    "seq": 884,
+    "field": "mph",
+    "value": "1.2",
+    "t_s": 57.003,
+    "frame": "00000884_4606269657000.jpg",
+    "can_row": 4606269878465
+   },
+   {
+    "seq": 884,
+    "field": "steer",
+    "value": "123.9",
+    "t_s": 57.003,
+    "frame": "00000884_4606269657000.jpg",
+    "can_row": 4606269878465
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c05",
+   "type": "turn",
+   "t_start": 56.34,
+   "t_end": 58.03,
+   "side": "left",
+   "detail": "no_blinker",
+   "rule": "steering past 90 deg 56.3-58.0 s; left blinker not on",
+   "stats": {
+    "min_speed_mps": 0.0,
+    "max_speed_mps": 1.05,
+    "max_left_steer_deg": 123.9,
+    "max_right_steer_deg": -102.5,
+    "blinker": [],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    884
+   ]
+  }
+ },
+ {
+  "id": "c06",
+  "verdict": "confirmed",
+  "type": "turn",
+  "t_start": 64.36,
+  "t_end": 70.36,
+  "side": "right",
+  "detail": "no_blinker",
+  "reason": "The steering wheel turned right (negative values) then returned to neutral, indicating a right turn, while the blinker remained off throughout.",
+  "claims": [
+   {
+    "seq": 993,
+    "field": "steer",
+    "value": "-98.2",
+    "t_s": 64.365,
+    "frame": "00000993_4613632394000.jpg",
+    "can_row": 4613631648893
+   },
+   {
+    "seq": 1046,
+    "field": "steer",
+    "value": "-427.4",
+    "t_s": 67.764,
+    "frame": "00001046_4617030573000.jpg",
+    "can_row": 4617023807936
+   },
+   {
+    "seq": 1083,
+    "field": "steer",
+    "value": "-112.7",
+    "t_s": 70.362,
+    "frame": "00001083_4619629200000.jpg",
+    "can_row": 4619623879252
+   },
+   {
+    "seq": 993,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 64.365,
+    "frame": "00000993_4613632394000.jpg",
+    "can_row": 4613631648893
+   },
+   {
+    "seq": 1046,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 67.764,
+    "frame": "00001046_4617030573000.jpg",
+    "can_row": 4617023807936
+   },
+   {
+    "seq": 1083,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 70.362,
+    "frame": "00001083_4619629200000.jpg",
+    "can_row": 4619623879252
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c06",
+   "type": "turn",
+   "t_start": 64.36,
+   "t_end": 70.36,
+   "side": "right",
+   "detail": "no_blinker",
+   "rule": "steering past 90 deg 64.4-70.4 s; right blinker not on",
+   "stats": {
+    "min_speed_mps": 1.02,
+    "max_speed_mps": 3.09,
+    "max_left_steer_deg": -98.2,
+    "max_right_steer_deg": 427.4,
+    "blinker": [],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    1046
+   ]
+  }
+ },
+ {
+  "id": "c07",
+  "verdict": "confirmed",
+  "type": "other_stop",
+  "t_start": 83.35,
+  "t_end": 91.02,
+  "side": "",
+  "detail": "",
+  "reason": "The vehicle braked from ~9\u202fmph to a full stop with standstill true, indicating a stop for something other than a stop sign.",
+  "claims": [
+   {
+    "seq": 1296,
+    "field": "mph",
+    "value": "9.4",
+    "t_s": 83.355,
+    "frame": "00001296_4632622246000.jpg",
+    "can_row": 4632620548657
+   },
+   {
+    "seq": 1296,
+    "field": "brake",
+    "value": "true",
+    "t_s": 83.355,
+    "frame": "00001296_4632622246000.jpg",
+    "can_row": 4632620548657
+   },
+   {
+    "seq": 1405,
+    "field": "mph",
+    "value": "0.0",
+    "t_s": 90.352,
+    "frame": "00001405_4639618520000.jpg",
+    "can_row": 4639618125361
+   },
+   {
+    "seq": 1405,
+    "field": "standstill",
+    "value": "true",
+    "t_s": 90.352,
+    "frame": "00001405_4639618520000.jpg",
+    "can_row": 4639618125361
+   },
+   {
+    "seq": 1405,
+    "field": "blinker",
+    "value": "left",
+    "t_s": 90.352,
+    "frame": "00001405_4639618520000.jpg",
+    "can_row": 4639618125361
+   },
+   {
+    "seq": 1405,
+    "field": "gear",
+    "value": "D",
+    "t_s": 90.352,
+    "frame": "00001405_4639618520000.jpg",
+    "can_row": 4639618125361
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 3,
+  "candidate": {
+   "id": "c07",
+   "type": "other_stop",
+   "t_start": 83.35,
+   "t_end": 91.02,
+   "side": "",
+   "detail": "",
+   "rule": "Standstill flag 88.4-91.0 s, no stop sign seen",
+   "stats": {
+    "min_speed_mps": 0.0,
+    "max_speed_mps": 4.05,
+    "max_left_steer_deg": 1.0,
+    "max_right_steer_deg": 2.7,
+    "blinker": [
+     "left"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": []
+  }
+ },
+ {
+  "id": "c08",
+  "verdict": "confirmed",
+  "type": "turn",
+  "t_start": 93.25,
+  "t_end": 98.01,
+  "side": "left",
+  "detail": "blinker",
+  "reason": "The driver initiated a left turn with steering exceeding 90\u00b0 while the left blinker was already on, satisfying the blinker-before-steer condition, and completed the turn as the wheel returned toward center and the blinker turned off.",
+  "claims": [
+   {
+    "seq": 1449,
+    "field": "steer",
+    "value": "77.1",
+    "t_s": 93.05,
+    "frame": "00001449_4642317090000.jpg",
+    "can_row": 4642315761837
+   },
+   {
+    "seq": 1449,
+    "field": "blinker",
+    "value": "left",
+    "t_s": 93.05,
+    "frame": "00001449_4642317090000.jpg",
+    "can_row": 4642315761837
+   },
+   {
+    "seq": 1451,
+    "field": "steer",
+    "value": "90.1",
+    "t_s": 93.25,
+    "frame": "00001451_4642516975000.jpg",
+    "can_row": 4642516960761
+   },
+   {
+    "seq": 1451,
+    "field": "blinker",
+    "value": "left",
+    "t_s": 93.25,
+    "frame": "00001451_4642516975000.jpg",
+    "can_row": 4642516960761
+   },
+   {
+    "seq": 1514,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 97.381,
+    "frame": "00001514_4646648118000.jpg",
+    "can_row": 4646635783148
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c08",
+   "type": "turn",
+   "t_start": 93.25,
+   "t_end": 98.01,
+   "side": "left",
+   "detail": "blinker",
+   "rule": "steering past 90 deg 93.2-98.0 s; left blinker 85.7-97.0 s",
+   "stats": {
+    "min_speed_mps": 2.28,
+    "max_speed_mps": 4.87,
+    "max_left_steer_deg": 235.4,
+    "max_right_steer_deg": -90.1,
+    "blinker": [
+     "left"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    1489
+   ]
+  }
+ },
+ {
+  "id": "c09",
+  "verdict": "confirmed",
+  "type": "turn",
+  "t_start": 117,
+  "t_end": 122,
+  "side": "left",
+  "detail": "blinker",
+  "reason": "The steering wheel turned left beyond 90\u00b0, the left blinker was on throughout, and the vehicle remained in drive while slowing to turning speed.",
+  "claims": [
+   {
+    "seq": 1845,
+    "field": "steer",
+    "value": "153.4",
+    "t_s": 118.203,
+    "frame": "00001845_4667470403000.jpg",
+    "can_row": 4667467810820
+   },
+   {
+    "seq": 1881,
+    "field": "steer",
+    "value": "193.9",
+    "t_s": 120.769,
+    "frame": "00001881_4670035707000.jpg",
+    "can_row": 4670035678934
+   },
+   {
+    "seq": 1856,
+    "field": "blinker",
+    "value": "left",
+    "t_s": 119.036,
+    "frame": "00001856_4668303301000.jpg",
+    "can_row": 4668302840957
+   },
+   {
+    "seq": 1861,
+    "field": "mph",
+    "value": "8.2",
+    "t_s": 119.369,
+    "frame": "00001861_4668636450000.jpg",
+    "can_row": 4668619983141
+   },
+   {
+    "seq": 1845,
+    "field": "gear",
+    "value": "D",
+    "t_s": 118.203,
+    "frame": "00001845_4667470403000.jpg",
+    "can_row": 4667467810820
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c09",
+   "type": "turn",
+   "t_start": 117.0,
+   "t_end": 122.0,
+   "side": "left",
+   "detail": "blinker",
+   "rule": "steering past 90 deg 117.0-122.0 s; left blinker 110.7-122.7 s",
+   "stats": {
+    "min_speed_mps": 3.49,
+    "max_speed_mps": 3.99,
+    "max_left_steer_deg": 193.9,
+    "max_right_steer_deg": -90.1,
+    "blinker": [
+     "left"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    1881
+   ]
+  }
+ },
+ {
+  "id": "c10",
+  "verdict": "rejected",
+  "type": "lane_departure",
+  "t_start": 170.71,
+  "t_end": 172.68,
+  "side": "left",
+  "detail": "",
+  "reason": "The vision system flagged a left lane departure, but lane markings were not visible on the left side in the relevant frames, so a genuine departure cannot be confirmed.",
+  "claims": [
+   {
+    "seq": 2637,
+    "field": "offset_m",
+    "value": "-1.58",
+    "t_s": 170.709,
+    "frame": "00002637_4719976080000.jpg",
+    "can_row": 4719971735937
+   },
+   {
+    "seq": 2652,
+    "field": "offset_m",
+    "value": "-0.46",
+    "t_s": 171.709,
+    "frame": "00002652_4720975508000.jpg",
+    "can_row": 4720975803692
+   },
+   {
+    "seq": 2658,
+    "field": "blinker",
+    "value": "right",
+    "t_s": 172.042,
+    "frame": "00002658_4721308663000.jpg",
+    "can_row": 4721308593117
+   },
+   {
+    "seq": 2637,
+    "field": "frame_check",
+    "value": "No",
+    "t_s": 170.709,
+    "frame": "00002637_4719976080000.jpg",
+    "can_row": 4719971735937
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     2637,
+     2652,
+     2658
+    ],
+    "question": "Are lane markings visible on the left side of the vehicle in these frames?",
+    "answer": "Frame 2637: No\nFrame 2652: No\nFrame 2658: No"
+   }
+  ],
+  "validation": "passed",
+  "turns": 4,
+  "candidate": {
+   "id": "c10",
+   "type": "lane_departure",
+   "t_start": 170.71,
+   "t_end": 172.68,
+   "side": "left",
+   "detail": "",
+   "rule": "vision flagged departing left 170.7-172.7 s",
+   "stats": {
+    "min_speed_mps": 2.05,
+    "max_speed_mps": 3.43,
+    "max_left_steer_deg": 11.2,
+    "max_right_steer_deg": 3.1,
+    "blinker": [
+     "right"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    2637,
+    2652,
+    2657,
+    2658,
+    2662,
+    2666
+   ]
+  }
+ },
+ {
+  "id": "c11",
+  "verdict": "confirmed",
+  "type": "stop_sign",
+  "t_start": 170.71,
+  "t_end": 176.07,
+  "side": "",
+  "detail": "rolling_stop",
+  "reason": "The stop sign was continuously visible and the car slowed but never reached zero speed, with the standstill flag active while moving slowly, indicating a rolling stop.",
+  "claims": [
+   {
+    "seq": 2637,
+    "field": "vision_stop_sign",
+    "value": "true",
+    "t_s": 170.709,
+    "frame": "00002637_4719976080000.jpg",
+    "can_row": 4719971735937
+   },
+   {
+    "seq": 2720,
+    "field": "mph",
+    "value": "1.1",
+    "t_s": 176.073,
+    "frame": "00002720_4725339881000.jpg",
+    "can_row": 4725323584316
+   },
+   {
+    "seq": 2720,
+    "field": "standstill",
+    "value": "true",
+    "t_s": 176.073,
+    "frame": "00002720_4725339881000.jpg",
+    "can_row": 4725323584316
+   },
+   {
+    "seq": 2637,
+    "field": "blinker",
+    "value": "right",
+    "t_s": 170.709,
+    "frame": "00002637_4719976080000.jpg",
+    "can_row": 4719971735937
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     2637,
+     2648,
+     2652,
+     2666
+    ],
+    "question": "Is there a stop sign visible in these frames?",
+    "answer": "Frame 2637: Yes\nFrame 2648: Yes\nFrame 2652: Yes\nFrame 2666: Yes"
+   }
+  ],
+  "validation": "passed",
+  "turns": 3,
+  "candidate": {
+   "id": "c11",
+   "type": "stop_sign",
+   "t_start": 170.71,
+   "t_end": 176.07,
+   "side": "",
+   "detail": "rolling_stop",
+   "rule": "stop sign seen 170.7-173.0 s, Standstill flag 174.0-176.1 s; slowest 0.5572 m/s at 176.1 s",
+   "stats": {
+    "min_speed_mps": 0.56,
+    "max_speed_mps": 3.43,
+    "max_left_steer_deg": 14.8,
+    "max_right_steer_deg": 3.1,
+    "blinker": [
+     "right"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    2637,
+    2648,
+    2652,
+    2657,
+    2658,
+    2662,
+    2666,
+    2672
+   ]
+  }
+ },
+ {
+  "id": "c12",
+  "verdict": "corrected",
+  "type": "curve",
+  "t_start": 179.04,
+  "t_end": 182.34,
+  "side": "right",
+  "detail": "",
+  "reason": "The steering shows a rightward turn that gradually returns, with no intersection visible, indicating a curve rather than a turn.",
+  "claims": [
+   {
+    "seq": 2794,
+    "field": "steer",
+    "value": "-428.8",
+    "t_s": 180.704,
+    "frame": "00002794_4729970787000.jpg",
+    "can_row": 4729967740655
+   },
+   {
+    "seq": 2820,
+    "field": "steer",
+    "value": "-163.1",
+    "t_s": 182.336,
+    "frame": "00002820_4731603269000.jpg",
+    "can_row": 4731601726528
+   },
+   {
+    "seq": 2794,
+    "field": "frame_check",
+    "value": "No",
+    "t_s": 180.704,
+    "frame": "00002794_4729970787000.jpg",
+    "can_row": 4729967740655
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     2794,
+     2809
+    ],
+    "question": "Is there an intersection visible in these frames?",
+    "answer": "Frame 2794: No\nFrame 2809: No"
+   }
+  ],
+  "validation": "passed",
+  "turns": 3,
+  "candidate": {
+   "id": "c12",
+   "type": "turn",
+   "t_start": 179.04,
+   "t_end": 182.34,
+   "side": "right",
+   "detail": "blinker",
+   "rule": "steering past 90 deg 179.0-182.3 s; right blinker 164.3-181.3 s",
+   "stats": {
+    "min_speed_mps": 2.1,
+    "max_speed_mps": 4.12,
+    "max_left_steer_deg": -124.4,
+    "max_right_steer_deg": 428.8,
+    "blinker": [
+     "right"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    2794
+   ]
+  }
+ },
+ {
+  "id": "c13",
+  "verdict": "rejected",
+  "type": "lane_departure",
+  "t_start": 181,
+  "t_end": 184.67,
+  "side": "left",
+  "detail": "",
+  "reason": "The steer shows a strong right turn, offset moves rightward toward the lane centre, and no lane markings were visible, so a left lane departure did not happen.",
+  "claims": [
+   {
+    "seq": 2800,
+    "field": "steer",
+    "value": "-426.5",
+    "t_s": 181.004,
+    "frame": "00002800_4730270632000.jpg",
+    "can_row": 4730268410770
+   },
+   {
+    "seq": 2800,
+    "field": "offset_m",
+    "value": "-1.57",
+    "t_s": 181.004,
+    "frame": "00002800_4730270632000.jpg",
+    "can_row": 4730268410770
+   },
+   {
+    "seq": 2800,
+    "field": "blinker",
+    "value": "right",
+    "t_s": 181.004,
+    "frame": "00002800_4730270632000.jpg",
+    "can_row": 4730268410770
+   },
+   {
+    "seq": 2850,
+    "field": "steer",
+    "value": "0.1",
+    "t_s": 184.335,
+    "frame": "00002850_4733602209000.jpg",
+    "can_row": 4733601779237
+   },
+   {
+    "seq": 2850,
+    "field": "offset_m",
+    "value": "-0.46",
+    "t_s": 184.335,
+    "frame": "00002850_4733602209000.jpg",
+    "can_row": 4733601779237
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     2800,
+     2802,
+     2804,
+     2820
+    ],
+    "question": "Are lane markings visible on the left side of the vehicle in these frames?",
+    "answer": "Frame 2800: No\nFrame 2802: No\nFrame 2804: No\nFrame 2820: No"
+   },
+   {
+    "seqs": [
+     2831,
+     2845,
+     2850,
+     2855
+    ],
+    "question": "Are lane markings visible on the left side of the vehicle in these frames?",
+    "answer": "Frame 2831: No\nFrame 2845: No\nFrame 2850: No\nFrame 2855: No"
+   }
+  ],
+  "validation": "passed",
+  "turns": 5,
+  "candidate": {
+   "id": "c13",
+   "type": "lane_departure",
+   "t_start": 181.0,
+   "t_end": 184.67,
+   "side": "left",
+   "detail": "",
+   "rule": "vision flagged departing left 181.0-184.7 s",
+   "stats": {
+    "min_speed_mps": 2.96,
+    "max_speed_mps": 5.84,
+    "max_left_steer_deg": 0.1,
+    "max_right_steer_deg": 426.5,
+    "blinker": [
+     "right"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    2800,
+    2802,
+    2804,
+    2820,
+    2825,
+    2831,
+    2845,
+    2850,
+    2855
+   ]
+  }
+ },
+ {
+  "id": "c14",
+  "verdict": "confirmed",
+  "type": "turn",
+  "t_start": 243.7,
+  "t_end": 245.34,
+  "side": "right",
+  "detail": "blinker",
+  "reason": "The steer angle went negative (>90 deg magnitude) indicating a right turn, and the right blinker was on before steering began and remained on during the early part of the turn.",
+  "claims": [
+   {
+    "seq": 3745,
+    "field": "blinker",
+    "value": "right",
+    "t_s": 243.704,
+    "frame": "00003745_4792971198000.jpg",
+    "can_row": 4792929923114
+   },
+   {
+    "seq": 3745,
+    "field": "steer",
+    "value": "-278.8",
+    "t_s": 243.704,
+    "frame": "00003745_4792971198000.jpg",
+    "can_row": 4792929923114
+   },
+   {
+    "seq": 3749,
+    "field": "steer",
+    "value": "-285.0",
+    "t_s": 244.004,
+    "frame": "00003749_4793271044000.jpg",
+    "can_row": 4793269858652
+   },
+   {
+    "seq": 3762,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 245.037,
+    "frame": "00003762_4794303843000.jpg",
+    "can_row": 4794297082197
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c14",
+   "type": "turn",
+   "t_start": 243.7,
+   "t_end": 245.34,
+   "side": "right",
+   "detail": "blinker",
+   "rule": "steering past 90 deg 243.7-245.3 s; right blinker 239.3-244.7 s",
+   "stats": {
+    "min_speed_mps": 3.89,
+    "max_speed_mps": 6.16,
+    "max_left_steer_deg": -133.8,
+    "max_right_steer_deg": 285.0,
+    "blinker": [
+     "right"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    3749
+   ]
+  }
+ },
+ {
+  "id": "c15",
+  "verdict": "corrected",
+  "type": "stop_sign",
+  "t_start": 251.37,
+  "t_end": 251.73,
+  "side": "",
+  "detail": "no_stop",
+  "reason": "A stop sign was detected at 251.37\u202fs but the vehicle did not reduce speed below stopping level, maintaining ~13\u202fmph, so the event is a stop_sign with detail no_stop.",
+  "claims": [
+   {
+    "seq": 3856,
+    "field": "vision_stop_sign",
+    "value": "true",
+    "t_s": 251.367,
+    "frame": "00003856_4800633878000.jpg",
+    "can_row": 4800630535649
+   },
+   {
+    "seq": 3861,
+    "field": "mph",
+    "value": "13.2",
+    "t_s": 251.733,
+    "frame": "00003861_4801000357000.jpg",
+    "can_row": 4800975973507
+   },
+   {
+    "seq": 3856,
+    "field": "steer",
+    "value": "-30.9",
+    "t_s": 251.367,
+    "frame": "00003856_4800633878000.jpg",
+    "can_row": 4800630535649
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     3850,
+     3856,
+     3860
+    ],
+    "question": "Is there a stop sign visible in these frames?",
+    "answer": "Frame 3850: No\nFrame 3856: No\nFrame 3860: No"
+   },
+   {
+    "seqs": [
+     3855,
+     3856,
+     3857
+    ],
+    "question": "Is there a stop sign visible in these frames?",
+    "answer": "Frame 3855: No\nFrame 3856: No\nFrame 3857: No"
+   }
+  ],
+  "validation": "passed",
+  "turns": 8,
+  "candidate": {
+   "id": "c15",
+   "type": "stop_sign",
+   "t_start": 251.37,
+   "t_end": 257.37,
+   "side": "",
+   "detail": "no_stop",
+   "rule": "stop sign seen 251.4-251.4 s, no Standstill flag; slowest 5.6369 m/s at 251.4 s",
+   "stats": {
+    "min_speed_mps": 5.64,
+    "max_speed_mps": 5.97,
+    "max_left_steer_deg": 29.1,
+    "max_right_steer_deg": 37.0,
+    "blinker": [],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    3856
+   ]
+  }
+ },
+ {
+  "id": "c16",
+  "verdict": "rejected",
+  "type": "curve",
+  "t_start": 253.37,
+  "t_end": 255.4,
+  "side": "left",
+  "detail": "",
+  "reason": "Steering remained left (>20 deg) throughout the interval and did not return to straight, so a curve event did not occur.",
+  "claims": [
+   {
+    "seq": 3892,
+    "field": "steer",
+    "value": "29.1",
+    "t_s": 253.799,
+    "frame": "00003892_4803065946000.jpg",
+    "can_row": 4803064193668
+   },
+   {
+    "seq": 3918,
+    "field": "steer",
+    "value": "20.1",
+    "t_s": 255.398,
+    "frame": "00003918_4804665126000.jpg",
+    "can_row": 4804663926293
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c16",
+   "type": "curve",
+   "t_start": 253.37,
+   "t_end": 255.4,
+   "side": "left",
+   "detail": "",
+   "rule": "steering 20-90 deg for 2.0 s",
+   "stats": {
+    "min_speed_mps": 5.9,
+    "max_speed_mps": 5.97,
+    "max_left_steer_deg": 29.1,
+    "max_right_steer_deg": -20.1,
+    "blinker": [],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": []
+  }
+ },
+ {
+  "id": "c17",
+  "verdict": "rejected",
+  "type": "other_stop",
+  "t_start": 261.79,
+  "t_end": 270.39,
+  "side": "",
+  "detail": "",
+  "reason": "The vehicle never stopped; speed stayed above zero and brake pedal remained pressed throughout.",
+  "claims": [
+   {
+    "seq": 4088,
+    "field": "mph",
+    "value": "4.4",
+    "t_s": 266.792,
+    "frame": "00004088_4816059200000.jpg",
+    "can_row": 4816051572261
+   },
+   {
+    "seq": 4088,
+    "field": "brake",
+    "value": "true",
+    "t_s": 266.792,
+    "frame": "00004088_4816059200000.jpg",
+    "can_row": 4816051572261
+   },
+   {
+    "seq": 4135,
+    "field": "mph",
+    "value": "1.0",
+    "t_s": 270.39,
+    "frame": "00004135_4819657331000.jpg",
+    "can_row": 4819634153134
+   },
+   {
+    "seq": 4135,
+    "field": "brake",
+    "value": "true",
+    "t_s": 270.39,
+    "frame": "00004135_4819657331000.jpg",
+    "can_row": 4819634153134
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 3,
+  "candidate": {
+   "id": "c17",
+   "type": "other_stop",
+   "t_start": 261.79,
+   "t_end": 270.39,
+   "side": "",
+   "detail": "",
+   "rule": "Standstill flag 266.8-270.4 s, no stop sign seen",
+   "stats": {
+    "min_speed_mps": 0.36,
+    "max_speed_mps": 5.18,
+    "max_left_steer_deg": 501.2,
+    "max_right_steer_deg": 101.2,
+    "blinker": [],
+    "gear": [
+     "R",
+     "N",
+     "D"
+    ]
+   },
+   "key_seqs": []
+  }
+ },
+ {
+  "id": "c18",
+  "verdict": "rejected",
+  "type": "turn",
+  "t_start": 265.06,
+  "t_end": 265.06,
+  "side": "right",
+  "detail": "no_blinker",
+  "reason": "The vehicle was not at an intersection; it was steering within a lane on a straight road.",
+  "claims": [
+   {
+    "seq": 4066,
+    "field": "steer",
+    "value": "-101.2",
+    "t_s": 265.06,
+    "frame": "00004066_4814326771000.jpg",
+    "can_row": 4814323387848
+   },
+   {
+    "seq": 4066,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 265.06,
+    "frame": "00004066_4814326771000.jpg",
+    "can_row": 4814323387848
+   },
+   {
+    "seq": 4066,
+    "field": "gear",
+    "value": "D",
+    "t_s": 265.06,
+    "frame": "00004066_4814326771000.jpg",
+    "can_row": 4814323387848
+   },
+   {
+    "seq": 4066,
+    "field": "mph",
+    "value": "6.2",
+    "t_s": 265.06,
+    "frame": "00004066_4814326771000.jpg",
+    "can_row": 4814323387848
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     4066
+    ],
+    "question": "Is the vehicle making a turn at an intersection or just steering within the lane?",
+    "answer": "Frame 4066: The vehicle is not at an intersection; it appears to be driving straight within a lane on a road lined with trees."
+   }
+  ],
+  "validation": "passed",
+  "turns": 3,
+  "candidate": {
+   "id": "c18",
+   "type": "turn",
+   "t_start": 265.06,
+   "t_end": 265.06,
+   "side": "right",
+   "detail": "no_blinker",
+   "rule": "steering past 90 deg 265.1-265.1 s; right blinker not on",
+   "stats": {
+    "min_speed_mps": 2.66,
+    "max_speed_mps": 2.66,
+    "max_left_steer_deg": -101.2,
+    "max_right_steer_deg": 101.2,
+    "blinker": [],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    4066
+   ]
+  }
+ },
+ {
+  "id": "c19",
+  "verdict": "rejected",
+  "type": "turn",
+  "t_start": 266.39,
+  "t_end": 271.09,
+  "side": "left",
+  "detail": "no_blinker",
+  "reason": "The maneuver occurs at very low speed with gear shifting to reverse, indicating a parking\u2011lot maneuver rather than a road turn.",
+  "claims": [
+   {
+    "seq": 4121,
+    "field": "gear",
+    "value": "D",
+    "t_s": 269.391,
+    "frame": "00004121_4818657852000.jpg",
+    "can_row": 4818654805771
+   },
+   {
+    "seq": 4135,
+    "field": "gear",
+    "value": "R",
+    "t_s": 270.39,
+    "frame": "00004135_4819657331000.jpg",
+    "can_row": 4819634153134
+   },
+   {
+    "seq": 4105,
+    "field": "mph",
+    "value": "4.0",
+    "t_s": 268.092,
+    "frame": "00004105_4817358524000.jpg",
+    "can_row": 4817355993837
+   },
+   {
+    "seq": 4121,
+    "field": "steer",
+    "value": "501.2",
+    "t_s": 269.391,
+    "frame": "00004121_4818657852000.jpg",
+    "can_row": 4818654805771
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 3,
+  "candidate": {
+   "id": "c19",
+   "type": "turn",
+   "t_start": 266.39,
+   "t_end": 271.09,
+   "side": "left",
+   "detail": "no_blinker",
+   "rule": "steering past 90 deg 266.4-271.1 s; left blinker not on",
+   "stats": {
+    "min_speed_mps": 0.0,
+    "max_speed_mps": 2.03,
+    "max_left_steer_deg": 501.2,
+    "max_right_steer_deg": -106.3,
+    "blinker": [],
+    "gear": [
+     "R",
+     "N",
+     "D"
+    ]
+   },
+   "key_seqs": [
+    4121
+   ]
+  }
+ },
+ {
+  "id": "c20",
+  "verdict": "rejected",
+  "type": "other_stop",
+  "t_start": 267.39,
+  "t_end": 275.35,
+  "side": "",
+  "detail": "",
+  "reason": "The vehicle never braked while slowing to low speed, and the standstill flag was false during the low\u2011speed interval, indicating no deliberate stop for traffic, light, pedestrian or yielding.",
+  "claims": [
+   {
+    "seq": 4150,
+    "field": "mph",
+    "value": "0.0",
+    "t_s": 271.423,
+    "frame": "00004150_4820690130000.jpg",
+    "can_row": 4820683193502
+   },
+   {
+    "seq": 4150,
+    "field": "brake",
+    "value": "false",
+    "t_s": 271.423,
+    "frame": "00004150_4820690130000.jpg",
+    "can_row": 4820683193502
+   },
+   {
+    "seq": 4150,
+    "field": "standstill",
+    "value": "false",
+    "t_s": 271.423,
+    "frame": "00004150_4820690130000.jpg",
+    "can_row": 4820683193502
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c20",
+   "type": "other_stop",
+   "t_start": 267.39,
+   "t_end": 275.35,
+   "side": "",
+   "detail": "",
+   "rule": "Standstill flag 272.4-275.4 s, no stop sign seen",
+   "stats": {
+    "min_speed_mps": 0.0,
+    "max_speed_mps": 1.8,
+    "max_left_steer_deg": 501.2,
+    "max_right_steer_deg": 503.9,
+    "blinker": [],
+    "gear": [
+     "R",
+     "N",
+     "D"
+    ]
+   },
+   "key_seqs": []
+  }
+ },
+ {
+  "id": "c21",
+  "verdict": "confirmed",
+  "type": "turn",
+  "t_start": 272.02,
+  "t_end": 275.35,
+  "side": "right",
+  "detail": "no_blinker",
+  "reason": "The steering shows a sustained right turn, blinker never activated, gear moves from reverse to drive indicating exiting a parking spot onto the road, and vision confirms the vehicle is on a marked public road.",
+  "claims": [
+   {
+    "seq": 4180,
+    "field": "steer",
+    "value": "-503.9",
+    "t_s": 273.389,
+    "frame": "00004180_4822655777000.jpg",
+    "can_row": 4822655840954
+   },
+   {
+    "seq": 4180,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 273.389,
+    "frame": "00004180_4822655777000.jpg",
+    "can_row": 4822655840954
+   },
+   {
+    "seq": 4180,
+    "field": "gear",
+    "value": "R",
+    "t_s": 273.389,
+    "frame": "00004180_4822655777000.jpg",
+    "can_row": 4822655840954
+   },
+   {
+    "seq": 4204,
+    "field": "gear",
+    "value": "D",
+    "t_s": 275.088,
+    "frame": "00004204_4824354896000.jpg",
+    "can_row": 4824354572544
+   },
+   {
+    "seq": 4180,
+    "field": "mph",
+    "value": "3.2",
+    "t_s": 273.389,
+    "frame": "00004180_4822655777000.jpg",
+    "can_row": 4822655840954
+   },
+   {
+    "seq": 4180,
+    "field": "frame_check",
+    "value": "Frame 4180: The vehicle is on a public road with lane markings.",
+    "t_s": 273.389,
+    "frame": "00004180_4822655777000.jpg",
+    "can_row": 4822655840954
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     4180
+    ],
+    "question": "Is the vehicle on a public road with lane markings or at an intersection, or is it in a parking lot/driveway?",
+    "answer": "Frame 4180: The vehicle is on a public road with lane markings."
+   }
+  ],
+  "validation": "passed",
+  "turns": 3,
+  "candidate": {
+   "id": "c21",
+   "type": "turn",
+   "t_start": 272.02,
+   "t_end": 275.35,
+   "side": "right",
+   "detail": "no_blinker",
+   "rule": "steering past 90 deg 272.0-275.4 s; right blinker not on",
+   "stats": {
+    "min_speed_mps": 0.0,
+    "max_speed_mps": 1.46,
+    "max_left_steer_deg": -140.8,
+    "max_right_steer_deg": 503.9,
+    "blinker": [],
+    "gear": [
+     "R",
+     "N",
+     "D"
+    ]
+   },
+   "key_seqs": [
+    4180
+   ]
+  }
+ },
+ {
+  "id": "c22",
+  "verdict": "confirmed",
+  "type": "turn",
+  "t_start": 276.05,
+  "t_end": 279.72,
+  "side": "left",
+  "detail": "no_blinker",
+  "reason": "Steering exceeded 90 degrees left throughout the interval with no blinker activation, indicating a left turn.",
+  "claims": [
+   {
+    "seq": 4239,
+    "field": "steer",
+    "value": "505.7",
+    "t_s": 277.353,
+    "frame": "00004239_4826620394000.jpg",
+    "can_row": 4826619759185
+   },
+   {
+    "seq": 4239,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 277.353,
+    "frame": "00004239_4826620394000.jpg",
+    "can_row": 4826619759185
+   },
+   {
+    "seq": 4219,
+    "field": "steer",
+    "value": "158.2",
+    "t_s": 276.054,
+    "frame": "00004219_4825321068000.jpg",
+    "can_row": 4825311605862
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c22",
+   "type": "turn",
+   "t_start": 276.05,
+   "t_end": 279.72,
+   "side": "left",
+   "detail": "no_blinker",
+   "rule": "steering past 90 deg 276.1-279.7 s; left blinker not on",
+   "stats": {
+    "min_speed_mps": 0.0,
+    "max_speed_mps": 4.44,
+    "max_left_steer_deg": 505.7,
+    "max_right_steer_deg": -158.2,
+    "blinker": [],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    4239
+   ]
+  }
+ },
+ {
+  "id": "c23",
+  "verdict": "confirmed",
+  "type": "stop_sign",
+  "t_start": 296.04,
+  "t_end": 304.41,
+  "side": "",
+  "detail": "full_stop",
+  "reason": "The stop sign was detected at 296.04\u202fs, the car decelerated to 0\u202fmph and remained stopped until at least 304.41\u202fs, indicating a full stop.",
+  "claims": [
+   {
+    "seq": 4507,
+    "field": "vision_stop_sign",
+    "value": "true",
+    "t_s": 296.044,
+    "frame": "00004507_4845310720000.jpg",
+    "can_row": 4845306061240
+   },
+   {
+    "seq": 4592,
+    "field": "mph",
+    "value": "0.0",
+    "t_s": 302.007,
+    "frame": "00004592_4851274309000.jpg",
+    "can_row": 4851272192169
+   },
+   {
+    "seq": 4528,
+    "field": "standstill",
+    "value": "true",
+    "t_s": 297.376,
+    "frame": "00004528_4846643357000.jpg",
+    "can_row": 4846639714357
+   },
+   {
+    "seq": 4627,
+    "field": "standstill",
+    "value": "true",
+    "t_s": 304.406,
+    "frame": "00004627_4853673059000.jpg",
+    "can_row": 4853671979832
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     4507
+    ],
+    "question": "Is there a stop sign visible in this frame?",
+    "answer": "Frame 4507: Yes"
+   }
+  ],
+  "validation": "passed",
+  "turns": 4,
+  "candidate": {
+   "id": "c23",
+   "type": "stop_sign",
+   "t_start": 296.04,
+   "t_end": 304.41,
+   "side": "",
+   "detail": "full_stop",
+   "rule": "stop sign seen 296.0-296.0 s, Standstill flag 297.4-304.4 s; slowest 0.0 m/s at 301.7 s",
+   "stats": {
+    "min_speed_mps": 0.0,
+    "max_speed_mps": 2.36,
+    "max_left_steer_deg": 5.7,
+    "max_right_steer_deg": 33.6,
+    "blinker": [
+     "left"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    4507
+   ]
+  }
+ },
+ {
+  "id": "c24",
+  "verdict": "confirmed",
+  "type": "turn",
+  "t_start": 306.04,
+  "t_end": 310.04,
+  "side": "left",
+  "detail": "blinker",
+  "reason": "The candidate shows a left turn with steering exceeding 90\u00b0 and left blinker activated before steering began, matching a turn event.",
+  "claims": [
+   {
+    "seq": 4654,
+    "field": "steer",
+    "value": "147.8",
+    "t_s": 306.372,
+    "frame": "00004654_4855638711000.jpg",
+    "can_row": 4855638861885
+   },
+   {
+    "seq": 4654,
+    "field": "blinker",
+    "value": "left",
+    "t_s": 306.372,
+    "frame": "00004654_4855638711000.jpg",
+    "can_row": 4855638861885
+   },
+   {
+    "seq": 4695,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 309.204,
+    "frame": "00004695_4858470584000.jpg",
+    "can_row": 4858470973101
+   },
+   {
+    "seq": 4695,
+    "field": "steer",
+    "value": "162.0",
+    "t_s": 309.204,
+    "frame": "00004695_4858470584000.jpg",
+    "can_row": 4858470973101
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c24",
+   "type": "turn",
+   "t_start": 306.04,
+   "t_end": 310.04,
+   "side": "left",
+   "detail": "blinker",
+   "rule": "steering past 90 deg 306.0-310.0 s; left blinker 290.7-309.0 s",
+   "stats": {
+    "min_speed_mps": 1.6,
+    "max_speed_mps": 6.08,
+    "max_left_steer_deg": 223.6,
+    "max_right_steer_deg": -107.9,
+    "blinker": [
+     "left"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    4673
+   ]
+  }
+ },
+ {
+  "id": "c25",
+  "verdict": "rejected",
+  "type": "lane_departure",
+  "t_start": 310.34,
+  "t_end": 311.34,
+  "side": "right",
+  "detail": "",
+  "reason": "No lane line visible, so no actual departure occurred.",
+  "claims": [
+   {
+    "seq": 4710,
+    "field": "departure",
+    "value": "right",
+    "t_s": 310.336,
+    "frame": "00004710_4859603332000.jpg",
+    "can_row": 4859602063801
+   },
+   {
+    "seq": 4710,
+    "field": "frame_check",
+    "value": "The right lane line is not visible; the car is not crossing or touching it.",
+    "t_s": 310.336,
+    "frame": "00004710_4859603332000.jpg",
+    "can_row": 4859602063801
+   },
+   {
+    "seq": 4724,
+    "field": "departure",
+    "value": "right",
+    "t_s": 311.336,
+    "frame": "00004724_4860602824000.jpg",
+    "can_row": 4860602705204
+   },
+   {
+    "seq": 4724,
+    "field": "frame_check",
+    "value": "The right lane line is not visible; the car is not crossing or touching it.",
+    "t_s": 311.336,
+    "frame": "00004724_4860602824000.jpg",
+    "can_row": 4860602705204
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     4710,
+     4714,
+     4720,
+     4724
+    ],
+    "question": "Is the right lane line visible and is the car's right wheel crossing or touching it?",
+    "answer": "Frame 4710: The right lane line is not visible; the car is not crossing or touching it.\nFrame 4714: The right lane line is not visible; the car is not crossing or touching it.\nFrame 4720: The right lane line is not visible; the car is not crossing or touching it.\nFrame 4724: The right lane line is not visible; the car is not crossing or touching it."
+   }
+  ],
+  "validation": "passed",
+  "turns": 4,
+  "candidate": {
+   "id": "c25",
+   "type": "lane_departure",
+   "t_start": 310.34,
+   "t_end": 311.34,
+   "side": "right",
+   "detail": "",
+   "rule": "vision flagged departing right 310.3-311.3 s",
+   "stats": {
+    "min_speed_mps": 6.73,
+    "max_speed_mps": 7.72,
+    "max_left_steer_deg": 78.9,
+    "max_right_steer_deg": -49.3,
+    "blinker": [],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    4710,
+    4714,
+    4720,
+    4724
+   ]
+  }
+ },
+ {
+  "id": "c26",
+  "verdict": "rejected",
+  "type": "lane_departure",
+  "t_start": 316.77,
+  "t_end": 319.06,
+  "side": "left",
+  "detail": "",
+  "reason": "The car stayed left of centre but within the lane; no evidence the wheel touched or crossed the left lane line.",
+  "claims": [
+   {
+    "seq": 4807,
+    "field": "offset_m",
+    "value": "-0.5",
+    "t_s": 316.766,
+    "frame": "00004807_4866033346000.jpg",
+    "can_row": 4866031269730
+   },
+   {
+    "seq": 4816,
+    "field": "offset_m",
+    "value": "-0.6",
+    "t_s": 317.366,
+    "frame": "00004816_4866633032000.jpg",
+    "can_row": 4866630790805
+   },
+   {
+    "seq": 4827,
+    "field": "offset_m",
+    "value": "-0.64",
+    "t_s": 318.099,
+    "frame": "00004827_4867365995000.jpg",
+    "can_row": 4867362009658
+   },
+   {
+    "seq": 4832,
+    "field": "offset_m",
+    "value": "-0.57",
+    "t_s": 318.399,
+    "frame": "00004832_4867665838000.jpg",
+    "can_row": 4867665740703
+   },
+   {
+    "seq": 4844,
+    "field": "offset_m",
+    "value": "-0.59",
+    "t_s": 319.065,
+    "frame": "00004844_4868332155000.jpg",
+    "can_row": 4868323676563
+   },
+   {
+    "seq": 4807,
+    "field": "lane_valid",
+    "value": "true",
+    "t_s": 316.766,
+    "frame": "00004807_4866033346000.jpg",
+    "can_row": 4866031269730
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     4807,
+     4812,
+     4816,
+     4827
+    ],
+    "question": "Is the left lane line visible in these frames?",
+    "answer": "Frame 4807: Yes\nFrame 4812: Yes\nFrame 4816: Yes\nFrame 4827: Yes"
+   }
+  ],
+  "validation": "passed",
+  "turns": 3,
+  "candidate": {
+   "id": "c26",
+   "type": "lane_departure",
+   "t_start": 316.77,
+   "t_end": 319.06,
+   "side": "left",
+   "detail": "",
+   "rule": "vision flagged departing left 316.8-319.1 s",
+   "stats": {
+    "min_speed_mps": 9.01,
+    "max_speed_mps": 9.37,
+    "max_left_steer_deg": 1.3,
+    "max_right_steer_deg": 0.2,
+    "blinker": [],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    4807,
+    4812,
+    4816,
+    4827,
+    4832,
+    4844
+   ]
+  }
+ },
+ {
+  "id": "c27",
+  "verdict": "corrected",
+  "type": "lane_departure",
+  "t_start": 365.71,
+  "t_end": 368.34,
+  "side": "right",
+  "detail": "",
+  "reason": "The vision system correctly flagged a rightward lane departure while lane markings were present; the departure ended when the flag cleared.",
+  "claims": [
+   {
+    "seq": 5552,
+    "field": "departure",
+    "value": "right",
+    "t_s": 365.708,
+    "frame": "00005552_4914974820000.jpg",
+    "can_row": 4914974769978
+   },
+   {
+    "seq": 5592,
+    "field": "departure",
+    "value": "null",
+    "t_s": 368.34,
+    "frame": "00005592_4917606812000.jpg",
+    "can_row": 4917603994433
+   },
+   {
+    "seq": 5552,
+    "field": "offset_m",
+    "value": "0.47",
+    "t_s": 365.708,
+    "frame": "00005552_4914974820000.jpg",
+    "can_row": 4914974769978
+   },
+   {
+    "seq": 5552,
+    "field": "lane_valid",
+    "value": "true",
+    "t_s": 365.708,
+    "frame": "00005552_4914974820000.jpg",
+    "can_row": 4914974769978
+   },
+   {
+    "seq": 5552,
+    "field": "frame_check",
+    "value": "Yes, a solid white line is visible on the right edge of the road.",
+    "t_s": 365.708,
+    "frame": "00005552_4914974820000.jpg",
+    "can_row": 4914974769978
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     5552,
+     5562,
+     5572,
+     5584
+    ],
+    "question": "Are lane markings visible on the right side of the vehicle in these frames?",
+    "answer": "Frame 5552: Yes, a solid white line is visible on the right edge of the road.\nFrame 5562: Yes, a solid white line is visible on the right edge of the road.\nFrame 5572: Yes, a solid white line is visible on the right edge of the road.\nFrame 5584: Yes, a solid white line is visible on the right edge of the road."
+   }
+  ],
+  "validation": "passed",
+  "turns": 3,
+  "candidate": {
+   "id": "c27",
+   "type": "lane_departure",
+   "t_start": 365.71,
+   "t_end": 369.74,
+   "side": "right",
+   "detail": "",
+   "rule": "vision flagged departing right 365.7-369.7 s",
+   "stats": {
+    "min_speed_mps": 10.46,
+    "max_speed_mps": 11.48,
+    "max_left_steer_deg": 5.1,
+    "max_right_steer_deg": -0.1,
+    "blinker": [
+     "left"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    5552,
+    5556,
+    5562,
+    5566,
+    5572,
+    5577,
+    5580,
+    5584,
+    5588,
+    5601,
+    5611
+   ]
+  }
+ },
+ {
+  "id": "c28",
+  "verdict": "confirmed",
+  "type": "lane_departure",
+  "t_start": 371.84,
+  "t_end": 374.67,
+  "side": "right",
+  "detail": "",
+  "reason": "Right lane departure flagged while lane markings present, offset positive and decreasing, indicating right wheel crossed line without lane\u2011change intent.",
+  "claims": [
+   {
+    "seq": 5643,
+    "field": "departure",
+    "value": "right",
+    "t_s": 371.838,
+    "frame": "00005643_4921105012000.jpg",
+    "can_row": 4921104992378
+   },
+   {
+    "seq": 5643,
+    "field": "offset_m",
+    "value": "1.67",
+    "t_s": 371.838,
+    "frame": "00005643_4921105012000.jpg",
+    "can_row": 4921104992378
+   },
+   {
+    "seq": 5651,
+    "field": "departure",
+    "value": "right",
+    "t_s": 372.338,
+    "frame": "00005651_4921604750000.jpg",
+    "can_row": 4921599938870
+   },
+   {
+    "seq": 5651,
+    "field": "offset_m",
+    "value": "0.94",
+    "t_s": 372.338,
+    "frame": "00005651_4921604750000.jpg",
+    "can_row": 4921599938870
+   },
+   {
+    "seq": 5665,
+    "field": "departure",
+    "value": "right",
+    "t_s": 373.337,
+    "frame": "00005665_4922604248000.jpg",
+    "can_row": 4922599338637
+   },
+   {
+    "seq": 5665,
+    "field": "offset_m",
+    "value": "0.44",
+    "t_s": 373.337,
+    "frame": "00005665_4922604248000.jpg",
+    "can_row": 4922599338637
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     5643,
+     5651,
+     5665,
+     5675
+    ],
+    "question": "Are lane markings visible on the right side of the vehicle in these frames?",
+    "answer": "Frame 5643: Yes, a solid yellow line is visible on the right side of the center.\nFrame 5651: Yes, a solid yellow line is visible on the right side of the center.\nFrame 5665: Yes, a solid yellow line is visible on the right side of the center.\nFrame 5675: Yes, a solid yellow line is visible on the right side of the center."
+   }
+  ],
+  "validation": "passed",
+  "turns": 4,
+  "candidate": {
+   "id": "c28",
+   "type": "lane_departure",
+   "t_start": 371.84,
+   "t_end": 374.67,
+   "side": "right",
+   "detail": "",
+   "rule": "vision flagged departing right 371.8-374.7 s",
+   "stats": {
+    "min_speed_mps": 6.41,
+    "max_speed_mps": 9.34,
+    "max_left_steer_deg": 11.5,
+    "max_right_steer_deg": 25.1,
+    "blinker": [
+     "left"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    5643,
+    5647,
+    5651,
+    5656,
+    5665,
+    5670,
+    5675,
+    5680,
+    5685
+   ]
+  }
+ },
+ {
+  "id": "c29",
+  "verdict": "confirmed",
+  "type": "turn",
+  "t_start": 376.37,
+  "t_end": 380,
+  "side": "left",
+  "detail": "blinker",
+  "reason": "The steering angle exceeds 90\u00b0 left at the start and the left blinker is on before and during the turn, matching a left turn with blinker.",
+  "claims": [
+   {
+    "seq": 5711,
+    "field": "steer",
+    "value": "90.9",
+    "t_s": 376.369,
+    "frame": "00005711_4925636088000.jpg",
+    "can_row": 4925631732900
+   },
+   {
+    "seq": 5711,
+    "field": "blinker",
+    "value": "left",
+    "t_s": 376.369,
+    "frame": "00005711_4925636088000.jpg",
+    "can_row": 4925631732900
+   },
+   {
+    "seq": 5748,
+    "field": "blinker",
+    "value": "left",
+    "t_s": 379.001,
+    "frame": "00005748_4928268009000.jpg",
+    "can_row": 4928263709385
+   },
+   {
+    "seq": 5754,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 379.367,
+    "frame": "00005754_4928634479000.jpg",
+    "can_row": 4928632426514
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c29",
+   "type": "turn",
+   "t_start": 376.37,
+   "t_end": 380.0,
+   "side": "left",
+   "detail": "blinker",
+   "rule": "steering past 90 deg 376.4-380.0 s; left blinker 365.0-379.0 s",
+   "stats": {
+    "min_speed_mps": 4.12,
+    "max_speed_mps": 5.7,
+    "max_left_steer_deg": 230.8,
+    "max_right_steer_deg": -90.9,
+    "blinker": [
+     "left"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    5737
+   ]
+  }
+ },
+ {
+  "id": "c30",
+  "verdict": "rejected",
+  "type": "curve",
+  "t_start": 391.39,
+  "t_end": 394.09,
+  "side": "left",
+  "detail": "",
+  "reason": "The blinker indicates a right turn while the candidate labels a left curve, and the steering angle changes from left to right shortly after the interval, showing no sustained left-only bend.",
+  "claims": [
+   {
+    "seq": 5946,
+    "field": "steer",
+    "value": "26.6",
+    "t_s": 392.028,
+    "frame": "00005946_4941294666000.jpg",
+    "can_row": 4941291610630
+   },
+   {
+    "seq": 5946,
+    "field": "blinker",
+    "value": "right",
+    "t_s": 392.028,
+    "frame": "00005946_4941294666000.jpg",
+    "can_row": 4941291610630
+   },
+   {
+    "seq": 5988,
+    "field": "steer",
+    "value": "-33.0",
+    "t_s": 394.693,
+    "frame": "00005988_4943959964000.jpg",
+    "can_row": 4943958136759
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     5950
+    ],
+    "question": "Are lane lines visible in this frame?",
+    "answer": "Frame 5950: No, lane lines are not visible."
+   }
+  ],
+  "validation": "passed",
+  "turns": 5,
+  "candidate": {
+   "id": "c30",
+   "type": "curve",
+   "t_start": 391.39,
+   "t_end": 394.09,
+   "side": "left",
+   "detail": "",
+   "rule": "steering 20-90 deg for 2.7 s",
+   "stats": {
+    "min_speed_mps": 6.1,
+    "max_speed_mps": 7.94,
+    "max_left_steer_deg": 29.9,
+    "max_right_steer_deg": -21.8,
+    "blinker": [
+     "right"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": []
+  }
+ },
+ {
+  "id": "c31",
+  "verdict": "confirmed",
+  "type": "other_stop",
+  "t_start": 394.06,
+  "t_end": 421.35,
+  "side": "",
+  "detail": "",
+  "reason": "The car braked from ~394\u202fs, slowed to 0\u202fmph by ~402.7\u202fs, remained stopped with brake held until brake released at ~421.3\u202fs, with no stop sign present.",
+  "claims": [
+   {
+    "seq": 5978,
+    "field": "brake",
+    "value": "true",
+    "t_s": 394.093,
+    "frame": "00005978_4943360272000.jpg",
+    "can_row": 4943355933017
+   },
+   {
+    "seq": 6111,
+    "field": "mph",
+    "value": "0.0",
+    "t_s": 402.689,
+    "frame": "00006111_4951955875000.jpg",
+    "can_row": 4951950986569
+   },
+   {
+    "seq": 6393,
+    "field": "brake",
+    "value": "false",
+    "t_s": 421.346,
+    "frame": "00006393_4970613012000.jpg",
+    "can_row": 4970612128370
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     6053,
+     6063,
+     6072,
+     6082
+    ],
+    "question": "Is there a stop sign visible in the image?",
+    "answer": "Frame 6053: No\nFrame 6063: No\nFrame 6072: No\nFrame 6082: No"
+   }
+  ],
+  "validation": "passed",
+  "turns": 3,
+  "candidate": {
+   "id": "c31",
+   "type": "other_stop",
+   "t_start": 394.06,
+   "t_end": 421.35,
+   "side": "",
+   "detail": "",
+   "rule": "Standstill flag 399.1-421.3 s, no stop sign seen",
+   "stats": {
+    "min_speed_mps": 0.0,
+    "max_speed_mps": 6.1,
+    "max_left_steer_deg": 28.2,
+    "max_right_steer_deg": 395.9,
+    "blinker": [
+     "right"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": []
+  }
+ },
+ {
+  "id": "c32",
+  "verdict": "rejected",
+  "type": "turn",
+  "t_start": 395.36,
+  "t_end": 400.69,
+  "side": "right",
+  "detail": "",
+  "reason": "The vision check shows no intersection or junction ahead, so the maneuver is not a turn onto another road.",
+  "claims": [
+   {
+    "seq": 6039,
+    "field": "frame_check",
+    "value": "Frame 6039: No, there is no intersection or road junction visible ahead; the vehicle appears to be driving past a fenced area with utility poles.",
+    "t_s": 398.025,
+    "frame": "00006039_4947291597000.jpg",
+    "can_row": 4947291578393
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     6039
+    ],
+    "question": "Is there an intersection or road junction visible ahead of the vehicle at this frame?",
+    "answer": "Frame 6039: No, there is no intersection or road junction visible ahead; the vehicle appears to be driving past a fenced area with utility poles."
+   }
+  ],
+  "validation": "passed",
+  "turns": 4,
+  "candidate": {
+   "id": "c32",
+   "type": "turn",
+   "t_start": 395.36,
+   "t_end": 400.69,
+   "side": "right",
+   "detail": "blinker",
+   "rule": "steering past 90 deg 395.4-400.7 s; right blinker 389.1-399.4 s",
+   "stats": {
+    "min_speed_mps": 1.1,
+    "max_speed_mps": 4.54,
+    "max_left_steer_deg": -124.2,
+    "max_right_steer_deg": 347.1,
+    "blinker": [
+     "right"
+    ],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    6039
+   ]
+  }
+ },
+ {
+  "id": "c33",
+  "verdict": "rejected",
+  "type": "turn",
+  "t_start": 419.35,
+  "t_end": 424.38,
+  "side": "right",
+  "detail": "no_blinker",
+  "reason": "The vehicle was stationary in a parking lot, not executing a road turn.",
+  "claims": [
+   {
+    "seq": 6413,
+    "field": "steer",
+    "value": "-423.9",
+    "t_s": 422.712,
+    "frame": "00006413_4971978985000.jpg",
+    "can_row": 4971976141995
+   },
+   {
+    "seq": 6413,
+    "field": "mph",
+    "value": "0.2",
+    "t_s": 422.712,
+    "frame": "00006413_4971978985000.jpg",
+    "can_row": 4971976141995
+   },
+   {
+    "seq": 6413,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 422.712,
+    "frame": "00006413_4971978985000.jpg",
+    "can_row": 4971976141995
+   },
+   {
+    "seq": 6413,
+    "field": "gear",
+    "value": "D",
+    "t_s": 422.712,
+    "frame": "00006413_4971978985000.jpg",
+    "can_row": 4971976141995
+   },
+   {
+    "seq": 6413,
+    "field": "frame_check",
+    "value": "The car is stationary in a parking lot, not making a turn.",
+    "t_s": 422.712,
+    "frame": "00006413_4971978985000.jpg",
+    "can_row": 4971976141995
+   }
+  ],
+  "frames_checked": [
+   {
+    "seqs": [
+     6413
+    ],
+    "question": "Is the car making a right turn onto a different road (intersection) or just maneuvering in place?",
+    "answer": "Frame 6413: The car is stationary in a parking lot, not making a turn."
+   }
+  ],
+  "validation": "passed",
+  "turns": 3,
+  "candidate": {
+   "id": "c33",
+   "type": "turn",
+   "t_start": 419.35,
+   "t_end": 424.38,
+   "side": "right",
+   "detail": "no_blinker",
+   "rule": "steering past 90 deg 419.3-424.4 s; right blinker not on",
+   "stats": {
+    "min_speed_mps": 0.0,
+    "max_speed_mps": 1.59,
+    "max_left_steer_deg": -93.6,
+    "max_right_steer_deg": 423.9,
+    "blinker": [],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    6413
+   ]
+  }
+ },
+ {
+  "id": "c34",
+  "verdict": "confirmed",
+  "type": "turn",
+  "t_start": 425.34,
+  "t_end": 428.04,
+  "side": "left",
+  "detail": "no_blinker",
+  "reason": "The steering wheel turned left (>90\u00b0) and returned toward center while the left blinker remained off, indicating a left turn without blinker.",
+  "claims": [
+   {
+    "seq": 6457,
+    "field": "steer",
+    "value": "145.7",
+    "t_s": 425.344,
+    "frame": "00006457_4974611230000.jpg",
+    "can_row": 4974607699156
+   },
+   {
+    "seq": 6457,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 425.344,
+    "frame": "00006457_4974611230000.jpg",
+    "can_row": 4974607699156
+   },
+   {
+    "seq": 6476,
+    "field": "steer",
+    "value": "218.1",
+    "t_s": 426.677,
+    "frame": "00006476_4975943636000.jpg",
+    "can_row": 4975943976008
+   },
+   {
+    "seq": 6503,
+    "field": "steer",
+    "value": "83.4",
+    "t_s": 428.376,
+    "frame": "00006503_4977642761000.jpg",
+    "can_row": 4977642422435
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c34",
+   "type": "turn",
+   "t_start": 425.34,
+   "t_end": 428.04,
+   "side": "left",
+   "detail": "no_blinker",
+   "rule": "steering past 90 deg 425.3-428.0 s; left blinker not on",
+   "stats": {
+    "min_speed_mps": 2.46,
+    "max_speed_mps": 4.47,
+    "max_left_steer_deg": 218.1,
+    "max_right_steer_deg": -145.7,
+    "blinker": [],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    6476
+   ]
+  }
+ },
+ {
+  "id": "c35",
+  "verdict": "confirmed",
+  "type": "turn",
+  "t_start": 431.34,
+  "t_end": 437.34,
+  "side": "right",
+  "detail": "no_blinker",
+  "reason": "The steering wheel turned right (negative values) from -103\u00b0 to a peak of -390\u00b0 and returned toward center, with no blinker activation throughout, matching a right turn without signal.",
+  "claims": [
+   {
+    "seq": 6548,
+    "field": "steer",
+    "value": "-103.4",
+    "t_s": 431.341,
+    "frame": "00006548_4980607910000.jpg",
+    "can_row": 4980607837338
+   },
+   {
+    "seq": 6614,
+    "field": "steer",
+    "value": "-390.1",
+    "t_s": 435.672,
+    "frame": "00006614_4984939044000.jpg",
+    "can_row": 4984931680126
+   },
+   {
+    "seq": 6614,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 435.672,
+    "frame": "00006614_4984939044000.jpg",
+    "can_row": 4984931680126
+   },
+   {
+    "seq": 6638,
+    "field": "steer",
+    "value": "-111.2",
+    "t_s": 437.338,
+    "frame": "00006638_4986604856000.jpg",
+    "can_row": 4986603894398
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c35",
+   "type": "turn",
+   "t_start": 431.34,
+   "t_end": 437.34,
+   "side": "right",
+   "detail": "no_blinker",
+   "rule": "steering past 90 deg 431.3-437.3 s; right blinker not on",
+   "stats": {
+    "min_speed_mps": 3.07,
+    "max_speed_mps": 4.63,
+    "max_left_steer_deg": -103.4,
+    "max_right_steer_deg": 390.1,
+    "blinker": [],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    6614
+   ]
+  }
+ },
+ {
+  "id": "c36",
+  "verdict": "rejected",
+  "type": "other_stop",
+  "t_start": 443.03,
+  "t_end": 460.36,
+  "side": "",
+  "detail": "",
+  "reason": "The vehicle performs a parking maneuver with reverse and park gears, indicating movement inside a parking lot/driveway rather than a road stop.",
+  "claims": [
+   {
+    "seq": 6804,
+    "field": "mph",
+    "value": "4.6",
+    "t_s": 448.032,
+    "frame": "00006804_4997299407000.jpg",
+    "can_row": 4997298886812
+   },
+   {
+    "seq": 6838,
+    "field": "mph",
+    "value": "0.0",
+    "t_s": 450.031,
+    "frame": "00006838_4999298391000.jpg",
+    "can_row": 4999297693026
+   },
+   {
+    "seq": 6877,
+    "field": "gear",
+    "value": "R",
+    "t_s": 452.43,
+    "frame": "00006877_5001697169000.jpg",
+    "can_row": 5001695935066
+   },
+   {
+    "seq": 6882,
+    "field": "gear",
+    "value": "P",
+    "t_s": 452.73,
+    "frame": "00006882_5001997020000.jpg",
+    "can_row": 5001994865616
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c36",
+   "type": "other_stop",
+   "t_start": 443.03,
+   "t_end": 460.36,
+   "side": "",
+   "detail": "",
+   "rule": "Standstill flag 448.0-460.4 s, no stop sign seen",
+   "stats": {
+    "min_speed_mps": 0.0,
+    "max_speed_mps": 3.3,
+    "max_left_steer_deg": 504.5,
+    "max_right_steer_deg": 84.6,
+    "blinker": [],
+    "gear": [
+     "P",
+     "R",
+     "N",
+     "D"
+    ]
+   },
+   "key_seqs": []
+  }
+ },
+ {
+  "id": "c37",
+  "verdict": "corrected",
+  "type": "turn",
+  "t_start": 444.33,
+  "t_end": 448.37,
+  "side": "left",
+  "detail": "no_blinker",
+  "reason": "The steering angle exceeds 90\u00b0 indicating a left turn, with no blinker activation throughout, and the wheel returns to near\u2011straight by 448.37\u202fs.",
+  "claims": [
+   {
+    "seq": 6782,
+    "field": "steer",
+    "value": "504.5",
+    "t_s": 446.7,
+    "frame": "00006782_4995966759000.jpg",
+    "can_row": 4995959808204
+   },
+   {
+    "seq": 6809,
+    "field": "steer",
+    "value": "17.0",
+    "t_s": 448.366,
+    "frame": "00006809_4997632574000.jpg",
+    "can_row": 4997629714082
+   },
+   {
+    "seq": 6782,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 446.7,
+    "frame": "00006782_4995966759000.jpg",
+    "can_row": 4995959808204
+   },
+   {
+    "seq": 6809,
+    "field": "blinker",
+    "value": "null",
+    "t_s": 448.366,
+    "frame": "00006809_4997632574000.jpg",
+    "can_row": 4997629714082
+   },
+   {
+    "seq": 6782,
+    "field": "gear",
+    "value": "D",
+    "t_s": 446.7,
+    "frame": "00006782_4995966759000.jpg",
+    "can_row": 4995959808204
+   }
+  ],
+  "frames_checked": [],
+  "validation": "passed",
+  "turns": 2,
+  "candidate": {
+   "id": "c37",
+   "type": "turn",
+   "t_start": 444.33,
+   "t_end": 448.03,
+   "side": "left",
+   "detail": "no_blinker",
+   "rule": "steering past 90 deg 444.3-448.0 s; left blinker not on",
+   "stats": {
+    "min_speed_mps": 1.74,
+    "max_speed_mps": 2.92,
+    "max_left_steer_deg": 504.5,
+    "max_right_steer_deg": -169.7,
+    "blinker": [],
+    "gear": [
+     "D"
+    ]
+   },
+   "key_seqs": [
+    6782
+   ]
+  }
+ }
+]

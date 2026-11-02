@@ -103,7 +103,7 @@ arrow((10.5, 13.25), (10.5, 13.95))
 # 5. Human review
 box(14.5, 14.6, "Engineer opens the issue →\nevidence panel: 3–5 s clip, frames,\nspeed/brake + steering/blinker\ncharts, claims, verdict", 3, "built", h=1.5)
 arrow((12.3, 14.6), (12.7, 14.6))
-box(18.5, 12.6, "Optional: re-check live\nwith Nemotron VL (built)\nor ask Rovo 'Drive analyst'\n(blocked: no Rovo on site)", 4, "partial", h=1.5, w=3.5)
+box(18.5, 12.6, "Optional, live: re-check frames,\nre-run the whole agent review\n(async job, validator in JS) [built];\nchat with Rovo 'Drive analyst'\n(6+1 tools built; Rovo blocked)", 4, "partial", h=1.7, w=3.7)
 ax.text(18.5, 11.6, "(Forge → Nemotron egress)", ha="center", fontsize=7, color=GREY, style="italic")
 arrow((16.3, 14.3), (16.75, 13.1), "ask", BLUE, ls="--")
 arrow((16.75, 13.3), (16.3, 14.0), "", BLUE, ls="--", rad=0.3)
@@ -145,7 +145,7 @@ ax.text(19.3, 26.75, "re-run sim with the\nnew controller version", ha="center",
         weight="bold", bbox=dict(fc="white", ec="none", pad=0.6, alpha=0.9), zorder=5)
 
 # 7. Drive closes
-box(10.5, 27.9, "All events resolved → drive epic\ncloses (reopens if not) [built];\nConfluence report + accuracy [planned]", 2, "partial", h=1.3, w=3.8)
+box(10.5, 27.9, "All events resolved → drive epic\ncloses (reopens if not);\nConfluence report + agent accuracy", 2, "built", h=1.3, w=3.8)
 arrow((8.7, 16.8), (8.6, 27.7), "Done", GREY, rad=0.3, lpos=0.5, loff=(-1.25, 0))
 arrow((8.65, 22.7), (8.6, 27.9), "Done", GREY, rad=0.3, lpos=0.5, loff=(-0.55, 0))
 
@@ -168,7 +168,7 @@ for i, (lab, c) in enumerate([("yes / pass / confirm", GREEN), ("no / fail / rej
 ax.text(0.7, 23.9, "Only human-resolved events\n(confirmed / corrected)\nenter simulation.", fontsize=8.2,
         style="italic", color="#444", va="top")
 
-fig.suptitle("Initiative Vision × Codegeist — drive-event workflow (status 2026-10-31)",
+fig.suptitle("Initiative Vision × Codegeist — drive-event workflow (status 2026-11-02)",
              fontsize=15, weight="bold", y=0.995)
 plt.tight_layout(rect=(0, 0, 1, 0.985))
 fig.savefig(OUT, dpi=130, facecolor="white")
