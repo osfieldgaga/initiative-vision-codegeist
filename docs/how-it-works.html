@@ -1,0 +1,371 @@
+<title>Initiative Vision Code Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; diagrams and tables may run wider inside their own scrollers.
+   Palette: asphalt neutrals with a road-sign amber accent and a lane-line blue. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --fg: #1b2129;
+  --muted: #5a6573;
+  --line: #d9dee5;
+  --accent: #b86a00;
+  --accent-soft: #fff3df;
+  --blue: #1f5fa8;
+  --blue-soft: #e7f0fb;
+  --green: #2d7a46;
+  --code-bg: #eef1f5;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14181d; --surface: #1c2229; --fg: #e6e9ee; --muted: #9aa5b3; --line: #2e3742;
+    --accent: #f0a63a; --accent-soft: #33261a; --blue: #7fb2ec; --blue-soft: #1c2a3a; --green: #6cc48a;
+    --code-bg: #232a33; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14181d; --surface: #1c2229; --fg: #e6e9ee; --muted: #9aa5b3; --line: #2e3742;
+  --accent: #f0a63a; --accent-soft: #33261a; --blue: #7fb2ec; --blue-soft: #1c2a3a; --green: #6cc48a;
+  --code-bg: #232a33; color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 17px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 56px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.1rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+.lede { font-size: 1.15rem; color: var(--muted); }
+.eyebrow { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+p code, li code, td code { background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; max-width: 70ch; }
+a { color: var(--blue); }
+
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; overflow-x: auto; }
+.diagram pre.mermaid { margin: 0; background: transparent; display: flex; justify-content: center; }
+.caption { font-size: 0.9rem; color: var(--muted); }
+
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.half { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.half .tag { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); }
+
+.tree { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+.tree table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.tree td { padding: 9px 14px; border-top: 1px solid var(--line); vertical-align: top; }
+.tree tr:first-child td { border-top: 0; }
+.tree td:first-child { font-family: var(--mono); font-size: 0.85rem; white-space: nowrap; color: var(--fg); }
+.tree tr.dir td { background: var(--code-bg); font-weight: 700; }
+.tree tr.dir td:first-child { color: var(--accent); }
+.tree .lines { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); white-space: nowrap; text-align: right; }
+
+.glossary { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.term { border-left: 3px solid var(--blue); padding: 4px 0 4px 14px; display: flex; flex-direction: column; gap: 4px; }
+.term b { font-family: var(--mono); font-size: 0.9rem; }
+.term span { font-size: 0.95rem; color: var(--muted); }
+
+.note { background: var(--accent-soft); border-radius: 10px; padding: 16px 18px; }
+.steps { counter-reset: s; list-style: none; padding: 0; gap: 12px; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 2rem 1fr; gap: 8px; }
+.steps li::before { content: counter(s); font-family: var(--display); font-weight: 800; color: var(--accent); font-size: 1.2rem; }
+</style>
+
+<main>
+  <header style="display:flex;flex-direction:column;gap:12px">
+    <div class="eyebrow">Codegeist 2026 · app v6.3.0 · read this top to bottom</div>
+    <h1>How Initiative Vision works</h1>
+    <p class="lede">A drive recorded in the Malibu becomes a Jira epic with one issue per event. A human confirms,
+      corrects or rejects each event, requirements and simulation results attach to the confirmed ones, and the
+      whole drive is summed up in Confluence. This page follows that data through the code, file by file.</p>
+  </header>
+
+  <section>
+    <div class="eyebrow">1 · The big picture</div>
+    <h2>Two halves: Python on your machine, JavaScript inside Atlassian</h2>
+    <p>Everything heavy (video, OpenCV, the Nemotron agent run) happens <b>before</b> the app sees anything. The
+      Python side boils a drive down to a <b>pack</b>: one JSON file with events, key frames, short clips and the
+      CAN rows around each event. The Forge app only reads packs, writes Jira issues and shows the evidence.</p>
+    <div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  subgraph car["In the car"]
+    PI["Raspberry Pi<br/>camera frames + CAN bus"]
+  end
+  subgraph local["On your computer (Python)"]
+    NEB["initiative-vision-nebius<br/>OpenCV rules → candidates<br/>Nemotron agent + validator"]
+    PRIV["privacy_package.py<br/>blur faces/plates, drop GPS + VIN"]
+    EXP["pipeline/export_pack.py<br/>→ pack JSON"]
+    UP["pipeline/upload_drive.py"]
+  end
+  subgraph forge["Forge app (JavaScript, runs on Atlassian)"]
+    WT["webtrigger.js<br/>receives uploads"]
+    KVS[("Forge storage<br/>(KVS)")]
+    APP["resolvers + UI<br/>import, review, sim, report"]
+    ROVO["rovo/index.js<br/>agent tools"]
+  end
+  JIRA["Jira<br/>epic + event issues"]
+  CONF["Confluence<br/>drive report"]
+  NEMO["Nemotron on Nebius<br/>(live re-checks only)"]
+
+  PI --> NEB --> PRIV --> EXP
+  EXP -- "sample pack, bundled in the app" --> APP
+  EXP --> UP -- "HTTPS + token" --> WT --> KVS --> APP
+  APP --> JIRA
+  APP --> CONF
+  APP -. "egress, max 50/day" .-> NEMO
+  ROVO --> JIRA
+  ROVO -.-> NEMO
+</pre>
+    </div>
+    <p class="caption">Solid arrows are data flowing forward. Dotted arrows are the only live calls out of Atlassian.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">2 · The two halves side by side</div>
+    <div class="split">
+      <div class="half">
+        <div class="tag">pipeline/ · Python · runs on your machine</div>
+        <h3>Turns a recording into a pack</h3>
+        <p>Reads the privacy copy of a drive plus the Nebius agent's results. For each candidate event it cuts a
+          3–5 s clip with speed, steering, brake and blinker burned in, picks the key frames, and copies the CAN
+          rows around it. Output: <code>app/src/data/sample-pack.json</code> or an upload.</p>
+      </div>
+      <div class="half">
+        <div class="tag">app/ · JavaScript · Forge, runs on Atlassian</div>
+        <h3>Turns a pack into Jira work</h3>
+        <p>Creates the issues, shows the evidence panel, records your decisions, links requirements, ingests
+          simulation runs, opens Defects, closes the epic when done, publishes the report and answers the Rovo
+          agent's tool calls.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">3 · Folder map</div>
+    <h2>Every file, in one line</h2>
+    <p>Line counts show how big each piece is. The app is about 3,700 lines in total.</p>
+    <div class="tree">
+      <table>
+        <tr class="dir"><td>pipeline/</td><td>Python, run by you</td><td class="lines"></td></tr>
+        <tr><td>export_pack.py</td><td>Builds the pack: events, frames, clips (WebP preview + MP4), CAN windows.</td><td class="lines">273</td></tr>
+        <tr><td>upload_drive.py</td><td>Sends a pack or a simulation run to the web trigger. Refuses anything with GPS or VIN.</td><td class="lines">156</td></tr>
+        <tr><td>make_sim_fixture.py</td><td>Writes the hand-made test simulation runs (not MATLAB output).</td><td class="lines">113</td></tr>
+
+        <tr class="dir"><td>app/manifest.yml</td><td>The app's "table of contents" for Atlassian: which screens, functions, permissions and outside hosts it uses.</td><td class="lines"></td></tr>
+
+        <tr class="dir"><td>app/src/</td><td>Backend: Node functions on Forge</td><td class="lines"></td></tr>
+        <tr><td>index.js</td><td>Front door. Exports the functions the manifest names.</td><td class="lines">3</td></tr>
+        <tr><td>resolvers/index.js</td><td>Every button in the UI calls one of these by name: <code>getPanel</code>, <code>review</code>, <code>importEvent</code>, <code>publishReport</code>…</td><td class="lines"></td></tr>
+        <tr><td>drives.js</td><td>One interface over "the bundled sample drive" and "drives you uploaded".</td><td class="lines">106</td></tr>
+        <tr><td>import.js</td><td>Creates the epic and one issue per event, stores the evidence, attaches frames and the clip.</td><td class="lines">229</td></tr>
+        <tr><td>lifecycle.js</td><td>Decides when an event is done and closes or reopens the drive epic.</td><td class="lines">100</td></tr>
+        <tr><td>requirements.js</td><td>Creates REQ-STOP-01 / REQ-TURN-01 issues and links events to them.</td><td class="lines">199</td></tr>
+        <tr><td>sim.js</td><td>Takes a simulation run, recomputes pass/fail, opens or resolves Defects, comments.</td><td class="lines">317</td></tr>
+        <tr><td>report.js</td><td>Builds and publishes the Confluence drive report.</td><td class="lines">221</td></tr>
+        <tr><td>webtrigger.js</td><td>The HTTPS endpoint the uploader talks to. Checks the token, only stores data, never touches Jira.</td><td class="lines">174</td></tr>
+        <tr><td>rovo/index.js</td><td>The six tools the Rovo "Drive analyst" agent can call.</td><td class="lines">256</td></tr>
+        <tr><td>nemotron/index.js</td><td>The only code that calls Nebius. Reads the key at runtime, enforces 50 calls a day.</td><td class="lines"></td></tr>
+
+        <tr class="dir"><td>app/src/lib/</td><td>Small shared helpers, no UI</td><td class="lines"></td></tr>
+        <tr><td>jira.js</td><td>Thin wrappers over the Jira REST API: create issue, comment, link, transition, search.</td><td class="lines">165</td></tr>
+        <tr><td>store.js</td><td>Names every key in Forge storage. Read this to see what is stored where.</td><td class="lines">44</td></tr>
+        <tr><td>vocab.js</td><td>The event types (stop_sign, turn…) and how to title them.</td><td class="lines">35</td></tr>
+        <tr><td>requirements.js</td><td>The requirement catalogue and its thresholds, e.g. "lowest speed ≤ 0.5 mph".</td><td class="lines">148</td></tr>
+        <tr><td>simContract.js</td><td>Validates a simulation run against the contract and grades it.</td><td class="lines">110</td></tr>
+
+        <tr class="dir"><td>app/src/frontend/</td><td>What you see: React with Atlassian UI Kit</td><td class="lines"></td></tr>
+        <tr><td>panel.jsx</td><td>The "Drive evidence" panel on every issue (event, drive, requirement or Defect view).</td><td class="lines">602</td></tr>
+        <tr><td>project.jsx</td><td>The "Initiative Vision" project page: drives, requirements, sim results, tools, review queue.</td><td class="lines">445</td></tr>
+
+        <tr class="dir"><td>app/src/data/</td><td>Bundled data</td><td class="lines"></td></tr>
+        <tr><td>sample-pack.json</td><td>The Oct 22 drive (privacy copy), about 14 MB. Judges get it without a car.</td><td class="lines"></td></tr>
+        <tr><td>sample-sim-runs.json</td><td>Two fixture runs on c23 (controller 1.0.0 and 1.1.0).</td><td class="lines"></td></tr>
+
+        <tr class="dir"><td>docs/</td><td>Contracts and diagrams</td><td class="lines"></td></tr>
+        <tr><td>sim-results-contract.md</td><td>The JSON format MATLAB (or anything else) must send.</td><td class="lines"></td></tr>
+        <tr><td>workflow.py</td><td>Draws <code>workflow.png</code>.</td><td class="lines"></td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">4 · How a Forge app is wired</div>
+    <h2>Screen → resolver → Jira</h2>
+    <p>A Forge app has no server of yours. The UI runs in an iframe inside Jira. When you click a button, the UI
+      calls <code>invoke('name', data)</code>. Atlassian runs the matching <b>resolver</b> function in its cloud,
+      as you, and returns the result. The resolver is where all real work happens.</p>
+    <div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  UI["panel.jsx / project.jsx<br/>(UI Kit, in an iframe)"] -- "invoke('review', {decision})" --> R["resolvers/index.js<br/>resolver.define('review')"]
+  R --> L["import.js · lifecycle.js · sim.js<br/>report.js · requirements.js"]
+  L --> J["lib/jira.js → Jira REST API"]
+  L --> S["lib/store.js → Forge KVS"]
+  R -- "result" --> UI
+</pre>
+    </div>
+    <p><code>manifest.yml</code> ties this together: it says the issue panel and the project page use the
+      function <code>resolver</code>, which is <code>index.handler</code>, which is the resolver file.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">5 · Where data lives</div>
+    <h2>Four places, each for a reason</h2>
+    <div class="diagram">
+<pre class="mermaid">
+flowchart TB
+  subgraph issue["A Jira event issue, e.g. SCRUM-28"]
+    F["Fields<br/>summary, status, labels, parent epic"]
+    P["Issue property 'initiative-vision'<br/>small + searchable: kind, eventId, agent verdict,<br/>review state, human label, sim status"]
+    A["Attachments<br/>key frames (JPEG) + clip (MP4)"]
+  end
+  K[("Forge KVS (app storage)<br/>big evidence: claims, CAN window,<br/>frame images, WebP clip, sim runs,<br/>Defect records, drive records")]
+  P -- "same session + eventId" --> K
+</pre>
+    </div>
+    <ul>
+      <li><b>Issue property</b>: capped at 32 KB, but JQL can search it. The manifest gives it aliases like
+        <code>ivReview</code> and <code>ivSim</code>, so <code>ivReview = pending</code> works in Jira search.</li>
+      <li><b>KVS</b>: up to 240 KB per value, so the heavy evidence goes here. Every key name is listed at the top of
+        <code>lib/store.js</code>.</li>
+      <li><b>Attachments</b>: so a human can open the full-quality video and frames in plain Jira.</li>
+    </ul>
+  </section>
+
+  <section>
+    <div class="eyebrow">6 · Follow one click</div>
+    <h2>What happens when you press Confirm</h2>
+    <div class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  actor You
+  participant Panel as panel.jsx
+  participant Rv as resolver 'review'
+  participant Jira
+  participant Req as requirements.js
+  participant Life as lifecycle.js
+  You->>Panel: click Confirm
+  Panel->>Rv: invoke('review', {decision: 'confirm'})
+  Rv->>Jira: read issue property (agent's event)
+  Rv->>Jira: write property: review = confirmed, label = agent's event
+  Rv->>Jira: swap label iv-review-pending → iv-review-confirmed
+  Rv->>Req: syncRequirementLinks(label)
+  Req->>Jira: "relates to" link → REQ-STOP-01
+  Rv->>Jira: comment "confirmed the event…"
+  Rv->>Jira: move status (Done, or In Progress if it needs simulation)
+  Rv->>Life: syncDriveStatus(session)
+  Life->>Jira: close or reopen the epic if needed
+  Rv-->>Panel: { ok, status }
+  Panel-->>You: panel refreshes
+</pre>
+    </div>
+    <p>Correct does the same with your label instead of the agent's, and also retitles the issue. Reject stores
+      "false alarm" and removes requirement links. Reopen review puts it back to pending.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">7 · The life of an event</div>
+    <h2>When is an event "done"?</h2>
+    <p>This is <code>eventStage()</code> in <code>lifecycle.js</code>. The epic closes when every event reaches
+      <b>resolved</b>.</p>
+    <div class="diagram">
+<pre class="mermaid">
+stateDiagram-v2
+  [*] --> waiting_review: imported
+  waiting_review --> resolved: Reject (false alarm)
+  waiting_review --> resolved: Confirm / Correct,\nno simulation-tested requirement\n(turns, curves, lane departures)
+  waiting_review --> waiting_simulation: Confirm / Correct a stop sign
+  waiting_simulation --> failing_simulation: latest controller fails
+  waiting_simulation --> resolved: latest controller passes
+  failing_simulation --> resolved: newer controller passes
+  resolved --> waiting_review: Reopen review
+</pre>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">8 · The other flows, briefly</div>
+    <h2>Import, upload, simulation, report, Rovo</h2>
+    <div class="split">
+      <div class="half">
+        <h3>Import a drive</h3>
+        <p><code>project.jsx</code> calls <code>importDrive</code> once (creates the epic), then
+          <code>importEvent</code> once per event so each call stays under Forge's 25-second limit and the page can
+          show progress. Running it again skips what already exists.</p>
+      </div>
+      <div class="half">
+        <h3>Upload your own drive</h3>
+        <p><code>upload_drive.py</code> → <code>webtrigger.js</code>: begin, one request per event, finish. The
+          trigger checks the secret token and rejects GPS/VIN keys, then stores the data in KVS only. It shows up as a
+          new card on the project page, and importing it is your choice.</p>
+      </div>
+      <div class="half">
+        <h3>Simulation results</h3>
+        <p>A run lists, per requirement and variant, measured metrics such as <code>stop_gap_m</code>.
+          <code>sim.js</code> ignores any pass/fail the run claims and grades it itself against
+          <code>lib/requirements.js</code>. A failure opens a Defect, and a later passing version resolves it.</p>
+      </div>
+      <div class="half">
+        <h3>Confluence report</h3>
+        <p><code>report.js</code> reads every event of the drive, works out how often the agent agreed with you, and
+          creates or updates one page in the space you pick, as you. The link is saved and commented on the epic.</p>
+      </div>
+      <div class="half">
+        <h3>Rovo agent tools</h3>
+        <p>The manifest declares the agent and six actions. Each action is a function in
+          <code>rovo/index.js</code> that returns JSON. The "Drive analyst tools" card calls the same functions
+          through <code>runAgentTool</code>, so you can test them without Rovo.</p>
+      </div>
+      <div class="half">
+        <h3>Live Nemotron</h3>
+        <p>Only "Re-check live" and "look at frames" call out. Both go through <code>nemotron/index.js</code>, which
+          counts calls in KVS per day and stops at 50.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">9 · Words you will see in the code</div>
+    <div class="glossary">
+      <div class="term"><b>session</b><span>One drive's id, e.g. <code>20261022T164127Z-084b</code>.</span></div>
+      <div class="term"><b>candidate / event</b><span>A moment the OpenCV rules flagged (c01…c37). Becomes one issue.</span></div>
+      <div class="term"><b>agent verdict</b><span>Nemotron's call on a candidate: confirmed, corrected, rejected.</span></div>
+      <div class="term"><b>validator</b><span>Code that checks each of the agent's claims against the frames and CAN rows.</span></div>
+      <div class="term"><b>label</b><span>Your decision: the ground truth. The app never overwrites it.</span></div>
+      <div class="term"><b>resolver</b><span>A backend function the UI calls by name with <code>invoke()</code>.</span></div>
+      <div class="term"><b>UI Kit</b><span>Atlassian's React components (Button, Tabs, LineChart…) used in the .jsx files.</span></div>
+      <div class="term"><b>KVS</b><span>Forge's key-value storage for the app.</span></div>
+      <div class="term"><b>issue property</b><span>Hidden JSON on an issue. Searchable through the JQL aliases.</span></div>
+      <div class="term"><b>web trigger</b><span>A public HTTPS URL that runs one app function (the uploader's target).</span></div>
+      <div class="term"><b>egress</b><span>Permission in the manifest to call an outside host (Nebius).</span></div>
+      <div class="term"><b>fixture</b><span>Hand-made test data, always labelled as not MATLAB.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">10 · Where to start reading</div>
+    <h2>A suggested reading order</h2>
+    <ol class="steps">
+      <li><span><code>app/manifest.yml</code>: what the app plugs into.</span></li>
+      <li><span><code>app/src/lib/store.js</code> and <code>lib/vocab.js</code>: the data's shape and names.</span></li>
+      <li><span><code>app/src/resolvers/index.js</code>, the <code>review</code> resolver: the core loop in about 70 lines.</span></li>
+      <li><span><code>app/src/lifecycle.js</code>: the rules for done, in 100 lines.</span></li>
+      <li><span><code>app/src/import.js</code>: how a pack becomes issues.</span></li>
+      <li><span><code>app/src/frontend/panel.jsx</code>: how the evidence is drawn.</span></li>
+      <li><span>Then <code>sim.js</code>, <code>report.js</code> and <code>rovo/index.js</code> as you need them.</span></li>
+    </ol>
+    <p class="note">Try it while reading: open SCRUM-28, look at the panel, then find the code that drew each part in
+      <code>panel.jsx</code>. Search the file for the text you see on screen, such as "Re-check live".</p>
+  </section>
+</main>

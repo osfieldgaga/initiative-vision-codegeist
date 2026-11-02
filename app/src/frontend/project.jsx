@@ -120,8 +120,8 @@ const DriveCard = ({ status, onChanged, onShowQueue, showingQueue }) => {
                 <Box xcss={xcss({ width: '280px' })}>
                   <Label labelFor={`space-${session}`}>Space</Label>
                   <Select id={`space-${session}`}
-                    options={spaces.map((sp) => ({ value: sp.id, label: `${sp.name} (${sp.key})` }))}
-                    value={spaces.filter((sp) => sp.id === spaceId).map((sp) => ({ value: sp.id, label: `${sp.name} (${sp.key})` }))[0]}
+                    options={spaces.map((sp) => ({ value: sp.id, label: spaceLabel(sp) }))}
+                    value={spaces.filter((sp) => sp.id === spaceId).map((sp) => ({ value: sp.id, label: spaceLabel(sp) }))[0]}
                     onChange={(o) => setSpaceId(o.value)} />
                 </Box>
                 <Button appearance="primary" onClick={publish} isDisabled={!spaceId || publishing}>
@@ -138,6 +138,9 @@ const DriveCard = ({ status, onChanged, onShowQueue, showingQueue }) => {
 };
 
 // The Rovo "Drive analyst" tools with their inputs, for the try-it card (same as the manifest actions).
+// Personal spaces have keys like "~5f5f…"; show them as "(personal space)" instead.
+const spaceLabel = (sp) => `${sp.name} (${sp.key?.startsWith('~') ? 'personal space' : sp.key})`;
+
 const AGENT_TOOLS = [
   { key: 'search-events', label: 'Search drive events', inputs: ['type', 'detail', 'review', 'agentVerdict', 'simulation', 'tFrom', 'tTo', 'limit'] },
   { key: 'get-window', label: 'Get drive window', inputs: ['t0', 't1', 'session'] },
@@ -147,6 +150,15 @@ const AGENT_TOOLS = [
   { key: 'look-at-frames', label: 'Look at event frames (live, capped)', inputs: ['issueKey', 'question'] },
 ];
 const NUMERIC = ['tFrom', 'tTo', 'limit', 't0', 't1'];
+// Inputs with a closed vocabulary are dropdowns (the same lists the tools validate against).
+const ENUMS = {
+  type: ['stop_sign', 'other_stop', 'turn', 'curve', 'lane_departure'],
+  detail: ['full_stop', 'rolling_stop', 'no_stop', 'blinker', 'late_blinker', 'no_blinker'],
+  review: ['pending', 'confirmed', 'corrected', 'rejected'],
+  agentVerdict: ['confirmed', 'corrected', 'rejected', 'unverified'],
+  simulation: ['pass', 'fail', 'unknown'],
+  requirement: ['REQ-STOP-01', 'REQ-TURN-01'],
+};
 
 /** Try the agent's tools without Rovo: pick one, fill its inputs, see the JSON the agent would get. */
 const AgentTools = () => {
@@ -180,7 +192,15 @@ const AgentTools = () => {
           {tool.inputs.map((name) => (
             <Box key={`${tool.key}-${name}`} xcss={xcss({ width: name === 'question' ? '420px' : '150px' })}>
               <Label labelFor={`in-${name}`}>{name}</Label>
-              <Textfield id={`in-${name}`} value={input[name] || ''} onChange={(e) => setInput({ ...input, [name]: e.target.value })} />
+              {ENUMS[name] ? (
+                <Select inputId={`in-${name}`} isClearable placeholder={name === 'requirement' ? 'choose' : 'any'}
+                  options={ENUMS[name].map((v) => ({ value: v, label: v }))}
+                  onChange={(o) => setInput((prev) => ({ ...prev, [name]: o ? o.value : '' }))} />
+              ) : (
+                // Uncontrolled with a functional update: a controlled field drops keystrokes when typing fast.
+                <Textfield id={`in-${name}`} defaultValue={input[name] || ''}
+                  onChange={(e) => { const v = e.target.value; setInput((prev) => ({ ...prev, [name]: v })); }} />
+              )}
             </Box>
           ))}
         </Inline>
