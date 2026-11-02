@@ -3,3 +3,10 @@ node_modules/
 *.key
 apikey.md
 __pycache__/
+
+# Personal notes and working files (kept locally, not for the public repo)
+CONTEXT.md
+IDEA.md
+PLAN.md
+docs/demo-walkthrough.md
+app/AGENTS.md
