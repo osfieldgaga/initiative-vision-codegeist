@@ -6,7 +6,10 @@ An evidence pack is one JSON file per drive:
                                       "can_window": [{t_s, mph, brake, blinker, standstill, steer_deg}],
                                       "clip": {t0, t1, frames, webp (data URI), mp4 (base64)}} ]}
 
-Privacy: the session folder must be a privacy copy (privacy_package.py in the Nebius repo: faces and plates
+Simulated drives (sim/matlab/run_scenario.m: session.json with kind "simulated") are synthetic and accepted as
+they are; the pack then carries a "sim" block (scenario, controller version, metrics, ground truth).
+
+Privacy: a recorded drive's session folder must be a privacy copy (privacy_package.py in the Nebius repo: faces and plates
 blurred, GPS and the raw CAN log with the VIN removed). The script refuses to run
 if the folder has no PRIVACY.md, still has a raw can.csv, or its decoded.csv still has GPS columns.
 
@@ -38,8 +41,34 @@ CLIP_WEBP_STEPS = [(6, 320, 40), (5, 288, 32), (4, 256, 25), (4, 224, 20)]
 CLIP_WEBP_MAX_BYTES = 120 * 1024
 
 
+def sim_meta(session: Path):
+    """The simulation block of a synthetic session (sim/matlab/run_scenario.m), or None for a recorded drive."""
+    path = session / "session.json"
+    if not path.is_file():
+        return None
+    meta = json.loads(path.read_text())
+    if meta.get("kind") != "simulated":
+        return None
+    truth = meta["truth"]["events"]
+    truth = truth if isinstance(truth, list) else [truth]
+    scn, ctl, m = meta["scenario"], meta["controller"], meta["metrics"]
+    return {
+        "kind": "simulated",
+        "scenario": {"id": scn["id"], "title": scn["title"], "scene": scn["scene"], "approach_mph": scn["approach_mph"]},
+        "controller": {"name": ctl["name"], "version": ctl["version"]},
+        "metrics": {k: (round(m[k], 3) if isinstance(m.get(k), (int, float)) else None)
+                    for k in ("min_speed_mph", "stop_gap_m", "peak_decel_mps2")},
+        "truth": [{k: t[k] for k in ("type", "detail", "side", "t_start", "t_end")} for t in truth],
+        "toolchain": meta.get("toolchain", {}).get("matlab"),
+    }
+
+
 def check_privacy_copy(session: Path) -> None:
-    """Stop unless `session` is a privacy copy: no VIN (raw CAN) and no GPS."""
+    """Stop unless `session` is a privacy copy (no VIN, no GPS) or a synthetic drive from sim/."""
+    if sim_meta(session) is not None:
+        if (session / "can.csv").exists():
+            sys.exit("refusing to export: a simulated session must not contain a raw can.csv")
+        return
     problems = []
     if not (session / "PRIVACY.md").is_file():
         problems.append("no PRIVACY.md (not made by privacy_package.py)")
@@ -255,16 +284,20 @@ def main() -> None:
             ev["clip"] = clip(ev)
         out_events.append(ev)
 
+    sim = sim_meta(args.session)
     pack = {
         "pack_version": 2,
         "session": args.session.name,
-        "source": "privacy copy (PRIVACY.md present, no raw CAN, no GPS)",
+        "source": (f"simulated in MATLAB {sim['toolchain']} ({sim['scenario']['scene']}), synthetic: no people, GPS or VIN"
+                   if sim else "privacy copy (PRIVACY.md present, no raw CAN, no GPS)"),
         "drive": {
             "duration_s": round(timeline[-1]["t_s"], 1) if timeline else None,
             "frames": sum(1 for _ in (args.session / "frames").glob("*.jpg")),
         },
         "events": out_events,
     }
+    if sim:
+        pack["sim"] = sim
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(pack, separators=(",", ":")))
     print(f"wrote {args.out}: {len(out_events)} events, {args.out.stat().st_size / 1024:.0f} KiB")

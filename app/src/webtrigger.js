@@ -10,7 +10,9 @@
 //
 // Request body: JSON { op, ... }
 //   ping                                         check the URL and the token
-//   beginDrive   { pack: { session, source, drive, eventIds, packVersion, privacy } }
+//   beginDrive   { pack: { session, source, drive, eventIds, packVersion, privacy, sim? } }
+//                sim (synthetic drives only, privacy.synthetic): { kind: 'simulated', scenario, controller,
+//                metrics, truth } from sim/matlab/run_scenario.m
 //   event        { session, event: { ...event, frames: [{seq,file,t_s,data_uri}], clip: {t0,t1,frames,webp,mp4} } }
 //   finishDrive  { session }                     checks every event arrived, then marks the drive complete
 //   deleteDrive  { session }                     removes a staged upload (not Jira issues)
@@ -63,10 +65,39 @@ function checkSession(session) {
   need(session !== SAMPLE_SESSION, 'that session is the bundled sample drive; it cannot be uploaded');
 }
 
+const str = (v, n) => String(v ?? '').slice(0, n);
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const SEMVER_RE = /^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$/;
+
+/** The simulation block of a synthetic drive (sim/matlab/run_scenario.m via export_pack.py), validated. */
+function checkSim(sim) {
+  need(sim && sim.kind === 'simulated', 'sim.kind must be "simulated"');
+  need(/^[A-Za-z0-9_-]{1,20}$/.test(sim.scenario?.id || ''), 'sim.scenario.id: 1-20 chars [A-Za-z0-9_-]');
+  need(SEMVER_RE.test(sim.controller?.version || ''), 'sim.controller.version must be MAJOR.MINOR.PATCH');
+  const truth = Array.isArray(sim.truth) ? sim.truth.slice(0, 50) : [];
+  for (const t of truth) need(EVENT_TYPES[t.type], `sim.truth: unknown event type "${t.type}"`);
+  return {
+    kind: 'simulated',
+    scenario: {
+      id: sim.scenario.id, title: str(sim.scenario.title, 160), scene: str(sim.scenario.scene, 80),
+      approach_mph: num(sim.scenario.approach_mph),
+    },
+    controller: { name: str(sim.controller.name, 80), version: sim.controller.version },
+    metrics: Object.fromEntries(['min_speed_mph', 'stop_gap_m', 'peak_decel_mps2'].map((k) => [k, num(sim.metrics?.[k])])),
+    truth: truth.map((t) => ({
+      type: t.type, detail: str(t.detail, 40), side: str(t.side, 10), t_start: num(t.t_start), t_end: num(t.t_end),
+    })),
+    toolchain: str(sim.toolchain, 40),
+  };
+}
+
 async function beginDrive({ pack }) {
   need(pack && typeof pack === 'object', 'pack is required');
   checkSession(pack.session);
-  need(pack.privacy?.privacyCopy === true, 'only privacy copies can be uploaded (privacy.privacyCopy must be true)');
+  const synthetic = pack.privacy?.synthetic === true && pack.privacy?.privacyCopy === false;
+  need(pack.privacy?.privacyCopy === true || synthetic,
+    'only privacy copies or synthetic drives can be uploaded (privacy.privacyCopy or privacy.synthetic must be true)');
+  const sim = synthetic ? checkSim(pack.sim) : null;
   need(Array.isArray(pack.eventIds) && pack.eventIds.length > 0 && pack.eventIds.length <= MAX_EVENTS,
     `eventIds: 1–${MAX_EVENTS} event ids`);
   need(pack.eventIds.every((id) => EVENT_ID_RE.test(id)), 'event ids must match [A-Za-z0-9_-]{1,40}');
@@ -79,7 +110,10 @@ async function beginDrive({ pack }) {
     drive: { duration_s: Number(pack.drive?.duration_s) || null, frames: Number(pack.drive?.frames) || null },
     eventIds: pack.eventIds,
     packVersion: Number(pack.packVersion) || 1,
-    privacy: { privacyCopy: true, note: String(pack.privacy.note || '').slice(0, 300) },
+    privacy: synthetic
+      ? { privacyCopy: false, synthetic: true, note: String(pack.privacy.note || '').slice(0, 300) }
+      : { privacyCopy: true, note: String(pack.privacy.note || '').slice(0, 300) },
+    ...(sim ? { sim } : {}),
     origin: 'upload',
     complete: false,
     uploadedAt: new Date().toISOString(),

@@ -1,5 +1,7 @@
 // Import a drive into Jira: the bundled sample drive or one uploaded through the web trigger (drives.js).
-//   one Epic per drive  ("Drive 2026-10-22 · 7.7 min · 37 candidate events")
+//   one Epic per drive  ("Drive 2026-10-22 · 7.7 min · 37 candidate events", or for a simulated drive
+//                        "Sim · Stop-line controller 1.1.0 · S01 … · 1 candidate events", labelled iv-sim,
+//                        iv-controller-<version>, iv-scenario-<id>)
 //   one Task per event  (child of the epic), status To Do = "Agent reviewed, waiting for a human"
 // The frontend calls importEvent once per event, so each call stays far below the 25 s resolver limit and
 // the page can show progress. The import is idempotent: events already imported are skipped.
@@ -15,8 +17,50 @@ const driveDate = (session) => `${session.slice(0, 4)}-${session.slice(4, 6)}-${
 
 function driveSummary(meta) {
   const d = meta.drive || {};
+  if (meta.sim) {
+    const { scenario, controller } = meta.sim;
+    return `Sim · ${controller.name} ${controller.version} · ${scenario.id} ${scenario.title} · ` +
+      `${meta.eventIds.length} candidate events`;
+  }
   const mins = d.duration_s ? ` · ${(d.duration_s / 60).toFixed(1)} min` : '';
   return `Drive ${driveDate(meta.session)}${mins} · ${meta.eventIds.length} candidate events`;
+}
+
+/** Jira labels: searchable by kind, controller version and scenario (labels can't contain spaces). */
+function driveLabels(meta) {
+  const labels = [DRIVE_LABEL, 'iv-drive', meta.origin === 'sample' ? 'iv-sample' : 'iv-uploaded'];
+  if (meta.sim) {
+    labels.push('iv-sim', `iv-controller-${meta.sim.controller.version}`, `iv-scenario-${meta.sim.scenario.id}`);
+  } else {
+    labels.push('iv-real');
+  }
+  return labels;
+}
+
+const fmt = (v, digits = 2) => (v == null ? 'n/a' : Number(v).toFixed(digits));
+
+/** The epic description's paragraphs about a simulated drive: what was run, the metrics and the truth. */
+function simParagraphs(sim) {
+  const m = sim.metrics || {};
+  return [
+    { type: 'paragraph', content: [jira.strong('Simulated drive. '), jira.text(
+      `Scenario ${sim.scenario.id} (${sim.scenario.title}) in the "${sim.scenario.scene}" scene, ` +
+      `approach ${fmt(sim.scenario.approach_mph, 0)} mph, driven by ${sim.controller.name} ${sim.controller.version}` +
+      `${sim.toolchain ? ` in MATLAB ${sim.toolchain}` : ''}. The camera frames and CAN rows were rendered and ` +
+      'logged by the simulation, then went through the same pipeline as a recorded drive: vision, rules, the ' +
+      'Nemotron agent and the validator.'
+    )] },
+    { type: 'paragraph', content: [jira.strong('Controller metrics: '), jira.text(
+      `lowest speed ${fmt(m.min_speed_mph)} mph, stopped ${fmt(m.stop_gap_m)} m before the stop line ` +
+      `(negative = past it), peak deceleration ${fmt(m.peak_decel_mps2)} m/s².`
+    )] },
+    { type: 'paragraph', content: [jira.strong('Scenario ground truth: '), jira.text(
+      sim.truth.length
+        ? sim.truth.map((t) => `${t.type}${t.detail ? ` (${t.detail})` : ''} ${fmt(t.t_start, 1)}–${fmt(t.t_end, 1)} s`).join('; ') +
+          '. Shown as evidence next to the agent\'s events; your review decision stays the label.'
+        : 'none recorded.'
+    )] },
+  ];
 }
 
 async function metaOrThrow(session) {
@@ -42,6 +86,7 @@ async function statusOf(meta, projectKey) {
     complete: Boolean(meta.complete),
     uploadedAt: meta.uploadedAt || null,
     driveSummary: driveSummary(meta),
+    sim: meta.sim || null,
     total: meta.eventIds.length,
     imported,
     epicKey: sameProject ? drive.epicKey : null,
@@ -78,12 +123,13 @@ export async function importDrive({ projectKey, panelKey, session }) {
     project: { key: projectKey },
     issuetype: { id: epicType.id },
     summary: driveSummary(meta),
-    labels: [DRIVE_LABEL, 'iv-drive', meta.origin === 'sample' ? 'iv-sample' : 'iv-uploaded'],
+    labels: driveLabels(meta),
     description: {
       type: 'doc',
       version: 1,
       content: [
-        { type: 'paragraph', content: [jira.strong('Recorded drive '), jira.code(session)] },
+        { type: 'paragraph', content: [jira.strong(meta.sim ? 'Simulated drive ' : 'Recorded drive '), jira.code(session)] },
+        ...(meta.sim ? simParagraphs(meta.sim) : []),
         {
           type: 'paragraph',
           content: [jira.text(
@@ -97,7 +143,10 @@ export async function importDrive({ projectKey, panelKey, session }) {
       ],
     },
   });
-  await jira.setProperty(created.key, { kind: 'drive', session });
+  await jira.setProperty(created.key, {
+    kind: 'drive', session,
+    ...(meta.sim ? { driveKind: 'simulated', controllerVersion: meta.sim.controller.version, scenarioId: meta.sim.scenario.id } : { driveKind: 'real' }),
+  });
   await jira.openPanel(created.key, panelKey);
   const drive = {
     projectKey,

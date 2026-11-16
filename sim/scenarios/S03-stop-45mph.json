@@ -1,0 +1,12 @@
+{
+  "id": "S03",
+  "title": "Stop sign before a road closure, 45 mph approach",
+  "scene": "Double lane change",
+  "start": { "x_m": 60.0, "y_m": -2.0, "yaw_deg": 0.0 },
+  "approach_mph": 45,
+  "stop_line_x_m": 249.0,
+  "sign": { "type": "stop", "x_m": 249.0, "y_m": -11.9, "side": "right" },
+  "hold_s": 3.0,
+  "max_s": 40.0,
+  "notes": "Double lane change scene: the course ends with a stop sign on each side and a barrel line across the road at x = 252.7 m. Positions were read off a rendered top view (0.06 m/px). Drive in the inner right lane (y = -2 m); the outer right lane has cone gates at x = 225-237 m."
+}

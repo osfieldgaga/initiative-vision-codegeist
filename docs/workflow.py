@@ -75,6 +75,11 @@ box(6.5, 3.9, "Object detector on the privacy\ncopy: traffic lights (+ colour),\
 arrow((4.3, 4.3), (4.8, 3.9), color=GREY, ls=(0, (2, 2)))
 arrow((5.2, 4.55), (4.3, 5.9), "boxes", GREY, ls=(0, (2, 2)), lpos=0.45, loff=(0.35, 0))
 
+# 1b. Simulated drives: the same pipeline, from MATLAB
+box(18.5, 4.3, "Simulated drive (sim/): scenario ×\ncontroller version → closed loop +\nUnreal render, camera twin of the\nPi → frames + CAN + ground truth", 4, "partial", h=1.7, w=3.7)
+ax.text(18.5, 5.4, "1 scenario end to end; epic per scenario + version", ha="center", fontsize=7, color=GREY, style="italic")
+arrow((16.65, 4.55), (4.3, 5.62), "same pipeline as a real drive", "#b53a44", lpos=0.55, loff=(0, -0.25))
+
 # 2. Agent + validator
 box(6.5, 6.2, "Nemotron agent reviews each\ncandidate: get_window,\nlook_at_frames (VL), rerun_vision", 1, h=1.3)
 arrow((4.3, 6.2), (4.7, 6.2))
@@ -89,7 +94,7 @@ arrow((5.0, 8.3), (4.3, 8.3), "yes", GREEN)
 # 3. Export + privacy gate
 box(2.5, 10.6, "export_pack.py\nevidence pack: key frames\n(upright) + CAN window", 0, h=1.3)
 arrow((2.5, 9.05), (2.5, 9.95))
-diamond(2.5, 12.6, "Privacy\ncopy?", 0)
+diamond(2.5, 12.6, "Privacy copy\nor synthetic?", 0)
 arrow((2.5, 11.25), (2.5, 11.9))
 box(2.5, 14.4, "Export refused\n(nothing leaves the laptop)", 0, w=3.4)
 arrow((2.5, 13.3), (2.5, 13.83), "no", RED)
@@ -126,7 +131,7 @@ arrow((18.5, 17.85), (12.3, 19.2), "", "#d9730d", rad=-0.12)
 box(18.5, 20.6, "Scenario built (export_matlab.py)\ndrivingScenario + world model\nextracted from the real drive", 4, "partial", h=1.3, w=3.6)
 ax.text(18.5, 21.4, "status: Scenario built", ha="center", fontsize=7, color=GREY, style="italic")
 arrow((12.3, 19.3), (16.7, 20.4))
-box(18.5, 22.7, "Closed-loop simulation\nMathWorks controller under test:\nnominal + perturbations", 4, "planned", h=1.3, w=3.6)
+box(18.5, 22.7, "Closed-loop simulation (sim/matlab)\nstop-line controller 1.0.0 / 1.1.0,\n3 scenarios; replay of real events next", 4, "partial", h=1.3, w=3.6)
 arrow((18.5, 21.6), (18.5, 22.05))
 diamond(18.5, 24.8, "Requirement\nchecks pass?\n(app recomputes)", 4, "built", w=3.2)
 arrow((18.5, 23.35), (18.5, 24.1))
@@ -168,7 +173,7 @@ for i, (lab, c) in enumerate([("yes / pass / confirm", GREEN), ("no / fail / rej
 ax.text(0.7, 23.9, "Only human-resolved events\n(confirmed / corrected)\nenter simulation.", fontsize=8.2,
         style="italic", color="#444", va="top")
 
-fig.suptitle("Initiative Vision × Codegeist — drive-event workflow (status 2026-11-02)",
+fig.suptitle("Initiative Vision × Codegeist — drive-event workflow (status 2026-11-15)",
              fontsize=15, weight="bold", y=0.995)
 plt.tight_layout(rect=(0, 0, 1, 0.985))
 fig.savefig(OUT, dpi=130, facecolor="white")

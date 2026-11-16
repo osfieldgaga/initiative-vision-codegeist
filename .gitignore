@@ -10,3 +10,9 @@ IDEA.md
 PLAN.md
 docs/demo-walkthrough.md
 app/AGENTS.md
+
+# Simulation outputs (rendered sessions and pipeline runs; regenerate with sim/)
+sim/out/
+*.asv
+slprj/
+*.slxc

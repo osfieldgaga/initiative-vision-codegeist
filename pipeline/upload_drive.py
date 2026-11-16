@@ -5,7 +5,7 @@ The app's web trigger only stages what you send. In Jira, the drive then appears
 "Initiative Vision" page with an Import button, and simulation runs appear under "Simulation results" with a
 Load button: a person decides when anything becomes Jira issues.
 
-Privacy: only privacy copies go up. The pack must come from export_pack.py (which refuses anything that is
+Privacy: only privacy copies (and synthetic drives from sim/) go up. The pack must come from export_pack.py (which refuses anything that is
 not a privacy copy), and this script refuses packs whose source isn't a privacy copy or that contain GPS/VIN
 fields. The server checks the same again.
 
@@ -89,8 +89,10 @@ def post(url: str, token: str, body: dict) -> dict:
 
 def check_pack(pack: dict, raw: str) -> None:
     source = str(pack.get("source", ""))
-    if not source.startswith("privacy copy"):
-        sys.exit(f"refusing: the pack's source is not a privacy copy ({source!r}); build it with export_pack.py")
+    simulated = (pack.get("sim") or {}).get("kind") == "simulated" and source.startswith("simulated")
+    if not (source.startswith("privacy copy") or simulated):
+        sys.exit(f"refusing: the pack's source is neither a privacy copy nor a simulated drive ({source!r}); "
+                 "build it with export_pack.py")
     if FORBIDDEN_KEYS.search(raw):
         sys.exit("refusing: the pack contains GPS or VIN fields")
     if not pack.get("events"):
@@ -104,13 +106,17 @@ def upload_pack(url: str, token: str, path: Path) -> None:
     session = pack["session"]
     events = pack["events"]
     print(f"uploading drive {session}: {len(events)} events")
+    sim = pack.get("sim")
+    privacy = ({"privacyCopy": False, "synthetic": True, "note": "synthetic drive rendered by sim/matlab/run_scenario.m"}
+               if sim else {"privacyCopy": True, "note": "built by export_pack.py from a privacy_package.py copy"})
     post(url, token, {"op": "beginDrive", "pack": {
         "session": session,
         "source": pack["source"],
         "drive": pack.get("drive", {}),
         "eventIds": [e["id"] for e in events],
         "packVersion": pack.get("pack_version", 1),
-        "privacy": {"privacyCopy": True, "note": "built by export_pack.py from a privacy_package.py copy"},
+        "privacy": privacy,
+        **({"sim": sim} if sim else {}),
     }})
     started = time.time()
     for i, ev in enumerate(events, 1):

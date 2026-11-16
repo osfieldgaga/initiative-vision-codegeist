@@ -69,8 +69,10 @@ const DriveCard = ({ status, onChanged, onShowQueue, showingQueue }) => {
     <Box xcss={card}>
       <Stack space="space.150">
         <Inline space="space.100" alignBlock="center" shouldWrap>
-          <Heading size="small">{isSample ? 'Sample drive' : 'Uploaded drive'}</Heading>
-          <Lozenge appearance="success">privacy copy</Lozenge>
+          <Heading size="small">{isSample ? 'Sample drive' : status.sim ? 'Simulated drive' : 'Uploaded drive'}</Heading>
+          {status.sim
+            ? <Lozenge appearance="new">{`simulated · controller ${status.sim.controller.version} · ${status.sim.scenario.id}`}</Lozenge>
+            : <Lozenge appearance="success">privacy copy</Lozenge>}
           {!status.complete && <Lozenge appearance="moved">upload in progress</Lozenge>}
           {complete && <Lozenge appearance="inprogress">imported</Lozenge>}
         </Inline>

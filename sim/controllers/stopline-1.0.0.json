@@ -1,0 +1,13 @@
+{
+  "name": "Stop-line controller",
+  "version": "1.0.0",
+  "params": {
+    "detect_range_m": 30.0,
+    "reaction_s": 0.5,
+    "brake_start_mps2": 1.0,
+    "decel_max_mps2": 4.0,
+    "stop_margin_m": 1.5,
+    "actuator_tau_s": 0.3
+  },
+  "notes": "Sees the stop line only within detect_range_m (a short-range sign detector), brakes after reaction_s with the deceleration needed to stop stop_margin_m before the line, capped at decel_max_mps2."
+}

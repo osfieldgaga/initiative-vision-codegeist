@@ -6,7 +6,7 @@
 // Uploaded drives are stored as:
 //   up:drives                         [session, ...]   index of uploaded drives
 //   up:drive:<session>                meta: { session, source, drive, eventIds, packVersion, uploadedAt,
-//                                       complete, origin: 'upload' }
+//                                       complete, origin: 'upload', sim? } (sim: simulated drives only)
 //   up:ev:<session>:<eventId>         the event without media (frames list without data, clip without media)
 //   fr:<session>:<seq>                key frame data URI (the same key the import uses)
 //   clip:<session>:<eventId>          looping WebP preview data URI (the same key the import uses)

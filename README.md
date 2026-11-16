@@ -49,6 +49,7 @@ background job.
 | `app/src/data/` | The bundled sample drive, its agent data and the fixture simulation runs. |
 | `app/test/` | Parity tests of the JS agent against the recorded Python agent. |
 | `pipeline/` | Python scripts that turn a recorded drive into what the app reads, and upload it. |
+| `sim/` | Simulated drives: MATLAB scenarios × controller versions, rendered in Unreal with a twin of the car's camera, then the same pipeline; one Jira epic per scenario and version. See [sim/README.md](sim/README.md). |
 | `docs/` | The simulation-results contract, a code guide (`how-it-works.html`) and the workflow diagram source. |
 
 ## Tests
