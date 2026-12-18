@@ -16,3 +16,6 @@ sim/out/
 *.asv
 slprj/
 *.slxc
+
+# Submission drafts (Devpost text, video script): personal, not for the public repo
+submission/

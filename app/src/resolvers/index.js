@@ -13,6 +13,7 @@ import { driveProgress, eventStage, statusAfterReview, syncDriveStatus } from '.
 import { listSpaces, publishReport } from '../report';
 import * as rovoTools from '../rovo';
 import { defectPanel, eventSimulation, ingestRecordedRun, recordedRuns } from '../sim';
+import { simDriveVerdict, syncSimDefects, truthFor, versionReport } from '../simVersions';
 
 const resolver = new Resolver();
 
@@ -67,14 +68,16 @@ resolver.define('getPanel', async ({ context }) => {
   }
   if (prop.kind === 'requirement') return { kind: 'requirement', issueKey, ...(await requirementPanel(issueKey, prop)) };
   if (prop.kind === 'defect') return { kind: 'defect', issueKey, ...(await defectPanel(issueKey, prop)) };
+  if (prop.kind === 'sim-defect') return { kind: 'sim-defect', issueKey, prop };
   const event = await loadEvent(prop);
   if (!event) return { kind: 'error', error: `No evidence stored for ${prop.eventId}. Re-import the drive.` };
   // Requirements this event tests (only once a human has confirmed or corrected it), checked on the drive.
   const requirements = await eventRequirements(issueKey, prop, event);
   const simulation = await eventSimulation(prop);
+  const truth = await truthFor(prop);
   const liveRun = await getRun(prop.session, prop.eventId);
   return {
-    kind: 'event', issueKey, prop, event, requirements, simulation, stage: eventStage(prop),
+    kind: 'event', issueKey, prop, event, requirements, simulation, truth, stage: eventStage(prop),
     agentRun: { can: canReview(prop.session, prop.eventId), run: liveRun || null },
   };
 });
@@ -138,6 +141,11 @@ resolver.define('review', async ({ payload, context }) => {
   const sameAsBefore = JSON.stringify(prop.label || null) === JSON.stringify(label);
   const next = { ...prop, review, label };
   if (!sameAsBefore) delete next.sim;
+  // On a simulated drive the drive itself is the simulation: the event takes the controller's verdict.
+  if (state === 'confirmed' || state === 'corrected') {
+    const fromDrive = await simDriveVerdict(prop.session, label);
+    if (fromDrive) next.sim = fromDrive;
+  }
   await jira.setProperty(issueKey, next);
   await jira.updateLabels(issueKey, [`iv-review-${state}`], REVIEW_LABELS.filter((l) => l !== `iv-review-${state}`));
 
@@ -170,7 +178,9 @@ resolver.define('review', async ({ payload, context }) => {
     console.warn(`requirement links for ${issueKey}: ${err.message}`);
   }
   await jira.addComment(issueKey, lines);
-  const status = await jira.transitionToCategory(issueKey, statusAfterReview(state, label));
+  const category = next.sim?.fromDrive ? { pass: 'done', fail: 'indeterminate' }[next.sim.status] || statusAfterReview(state, label)
+    : statusAfterReview(state, label);
+  const status = await jira.transitionToCategory(issueKey, category);
   let drive = null;
   try {
     drive = await syncDriveStatus(prop.session);
@@ -225,7 +235,18 @@ const wrap = (fn) => async ({ payload, context }) => {
   }
 };
 resolver.define('importStatus', wrap(importStatus));
-resolver.define('importDrive', wrap(importDrive));
+resolver.define('importDrive', wrap(async (args) => {
+  const drive = await importDrive(args);
+  // A simulated drive carries the controller's metrics: check them against the requirements right away.
+  try {
+    drive.simDefects = (await syncSimDefects(args)).actions;
+  } catch (err) {
+    console.warn(`sim defects after importing ${args.session}: ${err.message}`);
+  }
+  return drive;
+}));
+resolver.define('versionReport', wrap(versionReport));
+resolver.define('syncSimDefects', wrap(syncSimDefects));
 resolver.define('importEvent', wrap(importEvent));
 resolver.define('listDrives', wrap(listDriveStatus));
 resolver.define('finishUpdate', wrap(finishUpdate));

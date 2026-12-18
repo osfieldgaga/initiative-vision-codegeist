@@ -64,7 +64,7 @@ const DriveCard = ({ status, onChanged, onShowQueue, showingQueue }) => {
     await onChanged();
   };
 
-  const isSample = status.origin === 'sample';
+  const isSample = status.origin === 'sample' && !status.sim;
   return (
     <Box xcss={card}>
       <Stack space="space.150">
@@ -80,7 +80,7 @@ const DriveCard = ({ status, onChanged, onShowQueue, showingQueue }) => {
         <Text size="small">
           {isSample
             ? 'Recorded on a Raspberry Pi in a 2014 Chevy Malibu. Faces and number plates blurred, no GPS, no VIN.'
-            : `${status.source}${status.uploadedAt ? ` · uploaded ${status.uploadedAt.slice(0, 16).replace('T', ' ')} UTC` : ''}`}
+            : `${status.source}${status.sim && status.origin === 'sample' ? ' · bundled with the app' : ''}${status.uploadedAt ? ` · uploaded ${status.uploadedAt.slice(0, 16).replace('T', ' ')} UTC` : ''}`}
         </Text>
         {error && <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage>}
         {status.otherProject && (
@@ -218,6 +218,71 @@ const AgentTools = () => {
   );
 };
 
+// ---------- controller versions (simulated drives) ----------
+
+const VERDICT_APPEARANCE = { pass: 'success', fail: 'removed', unknown: 'default', awaiting_review: 'new' };
+const PERCEPTION_TEXT = { pass: 'seen, confirmed', fail: 'perception problem', awaiting_review: 'seen, awaiting review' };
+const fmt2 = (v) => (v == null ? '—' : Number(v).toFixed(2));
+
+/** One cell of the scenario × version matrix: the controller's verdict and the perception check. */
+const VersionCell = ({ cell }) => {
+  if (!cell) return <Text size="small">not run</Text>;
+  const m = cell.metrics || {};
+  return (
+    <Stack space="space.050">
+      {cell.controller.map((v) => (
+        <Lozenge key={v.reqId} appearance={VERDICT_APPEARANCE[v.status]} isBold>{`${v.reqId} ${v.status}`}</Lozenge>
+      ))}
+      <Lozenge appearance={VERDICT_APPEARANCE[cell.perception.status]}>{PERCEPTION_TEXT[cell.perception.status]}</Lozenge>
+      <Text size="small">{`min ${fmt2(m.min_speed_mph)} mph · gap ${fmt2(m.stop_gap_m)} m · ${fmt2(m.peak_decel_mps2)} m/s²`}</Text>
+      <Link href={`/browse/${cell.epicKey}`}>{cell.epicKey}</Link>
+    </Stack>
+  );
+};
+
+const ControllerVersions = ({ report, onSync, syncing, syncLog }) => (
+  <Stack space="space.150">
+    <Inline space="space.100" alignBlock="center" shouldWrap>
+      <Heading size="medium">Controller versions</Heading>
+      <Button onClick={onSync} isDisabled={syncing}>{syncing ? 'Checking…' : 'Check Defects'}</Button>
+    </Inline>
+    <Text size="small">
+      Each simulated drive is one scenario driven by one controller version, reviewed like a real drive. The
+      controller verdict is recomputed from the simulation's metrics; the perception check compares the scenario's
+      ground truth with the reviewed events. A failing requirement opens one Defect per scenario, which closes when
+      a newer version passes.
+    </Text>
+    {report.controllers.map((c) => (
+      <DynamicTable
+        key={c.name}
+        caption={c.name}
+        head={{ cells: ['Scenario', ...c.versions, 'Defect'].map((h) => ({ key: h, content: h })) }}
+        rows={c.scenarios.map((s) => ({
+          key: s.id,
+          cells: [
+            { key: 's', content: `${s.id} · ${s.approach_mph != null ? `${Math.round(s.approach_mph)} mph` : ''}` },
+            ...c.versions.map((v) => ({ key: v, content: <VersionCell cell={s.cells[v]} /> })),
+            {
+              key: 'd',
+              content: (
+                <Stack space="space.050">
+                  {Object.entries(s.defects || {}).filter(([, d]) => d).map(([reqId, d]) => (
+                    <Inline key={reqId} space="space.050" alignBlock="center">
+                      <Link href={`/browse/${d.issueKey}`}>{d.issueKey}</Link>
+                      <Lozenge appearance={d.status === 'open' ? 'removed' : 'success'}>{d.status}</Lozenge>
+                    </Inline>
+                  ))}
+                </Stack>
+              ),
+            },
+          ],
+        }))}
+      />
+    ))}
+    {syncLog && <Text size="small">{syncLog}</Text>}
+  </Stack>
+);
+
 const App = () => {
   const [drives, setDrives] = useState(null);   // every drive with its import status
   const [queueSession, setQueueSession] = useState(null); // whose review queue is shown
@@ -228,6 +293,22 @@ const App = () => {
   const [sim, setSim] = useState(null);         // recorded runs and whether each is loaded
   const [simLog, setSimLog] = useState([]);     // what loading each run did
   const [simBusy, setSimBusy] = useState(false);
+  const [versions, setVersions] = useState(null); // controller-version report of the simulated drives
+  const [syncing, setSyncing] = useState(false);
+  const [syncLog, setSyncLog] = useState(null);
+
+  const loadVersions = async () => {
+    const r = await invoke('versionReport');
+    if (r?.error) setError(r.error); else setVersions(r);
+  };
+  const syncDefects = async () => {
+    setSyncing(true); setError(null);
+    const r = await invoke('syncSimDefects');
+    if (r?.error) setError(r.error);
+    else setSyncLog(r.actions.length ? r.actions.map((a) => `${a.issueKey} ${a.action.replace('_', ' ')} (${a.reqId} · ${a.scenario} · ${a.version})`).join('; ') : 'No change: every Defect matches the latest versions.');
+    await loadVersions();
+    setSyncing(false);
+  };
 
   const loadRequirements = async () => {
     const r = await invoke('requirementsOverview');
@@ -277,6 +358,7 @@ const App = () => {
   const refresh = async () => {
     loadRequirements();
     loadSim();
+    loadVersions();
     const d = await invoke('listDrives');
     if (d?.error) { setError(d.error); return; }
     setDrives(d.drives);
@@ -405,6 +487,10 @@ const App = () => {
             ))}
           </Stack>
         </Box>
+      )}
+
+      {versions?.controllers?.length > 0 && (
+        <ControllerVersions report={versions} onSync={syncDefects} syncing={syncing} syncLog={syncLog} />
       )}
 
       <AgentTools />

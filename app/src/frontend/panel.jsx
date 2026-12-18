@@ -313,6 +313,7 @@ const EventView = ({ data, reload }) => {
       {prop.label && (prop.label.type !== prop.agent.type || prop.label.detail !== prop.agent.detail || prop.label.side !== prop.agent.side) && (
         <Text size="small">{`The agent said: ${eventTitle({ ...prop.agent, t_start: prop.tStart })}`}</Text>
       )}
+      {data.truth && <ScenarioTruth truth={data.truth} />}
       <ReviewBar prop={prop} onDecision={decide} busy={busy} />
       {error && <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage>}
 
@@ -356,7 +357,9 @@ const EventView = ({ data, reload }) => {
         <TabPanel>
           <Stack space="space.200">
             <RequirementsTested prop={prop} requirements={data.requirements || []} />
-            <SimulationSection prop={prop} sim={data.simulation} />
+            {data.truth
+              ? <ControllerSection truth={data.truth} />
+              : <SimulationSection prop={prop} sim={data.simulation} />}
           </Stack>
         </TabPanel>
 
@@ -438,6 +441,76 @@ const FixtureTag = ({ items }) =>
   (items.some((x) => x.provenance === 'fixture')
     ? <Lozenge appearance="moved">fixture: hand-made test data, not MATLAB</Lozenge>
     : null);
+
+// ---------- simulated drives: the scenario's ground truth and the controller's verdict ----------
+
+const TRUTH_TEXT = {
+  confirmed: 'matches, confirmed by a human',
+  seen: 'matches, waiting for your review',
+  disputed: 'matches the time, but the review disagrees',
+  missed: 'not this event',
+};
+
+/** The scenario put this there: shown as evidence beside the agent's event. The human decision stays the label. */
+const ScenarioTruth = ({ truth }) => (
+  <SectionMessage appearance="information" title={`Simulated drive · ${truth.scenario.id} · ${truth.controller.name} ${truth.controller.version}`}>
+    <Stack space="space.050">
+      {truth.truth.map((t, i) => (
+        <Inline key={i} space="space.100" alignBlock="center" shouldWrap>
+          <Text>{`Scenario ground truth: ${eventTitle({ type: t.type, detail: t.detail, side: t.side, t_start: t.t_start })} (${t.t_start.toFixed(1)}–${t.t_end.toFixed(1)} s)`}</Text>
+          <Lozenge appearance={t.matchesThisEvent ? (t.status === 'disputed' ? 'moved' : 'success') : 'default'}>
+            {t.matchesThisEvent ? TRUTH_TEXT[t.status] : 'not this event'}
+          </Lozenge>
+        </Inline>
+      ))}
+      <Text size="small">The truth is evidence, not the answer: your Confirm, Correct or Reject is the label.</Text>
+    </Stack>
+  </SectionMessage>
+);
+
+/** On a simulated drive the drive is the simulation: the controller's metrics against the requirements. */
+const ControllerSection = ({ truth }) => (
+  <Stack space="space.100">
+    <Inline space="space.100" alignBlock="center" shouldWrap>
+      <Heading size="xsmall">{`Controller ${truth.controller.name} ${truth.controller.version}`}</Heading>
+      {truth.controllerVerdicts.map((v) => <CheckLozenge key={v.reqId} status={v.status} prefix={v.reqId} />)}
+    </Inline>
+    {truth.controllerVerdicts.map((v) => (
+      <DynamicTable
+        key={v.reqId}
+        head={{ cells: ['Criterion', 'Value', 'Needs', 'Result'].map((c) => ({ key: c, content: c })) }}
+        rows={v.criteria.map((c) => ({
+          key: c.id,
+          cells: [
+            { key: 't', content: c.text },
+            { key: 'v', content: c.value === null ? '—' : `${c.metric} = ${c.value.toFixed(2)}` },
+            { key: 'n', content: c.threshold },
+            { key: 's', content: <CheckLozenge status={c.status} /> },
+          ],
+        }))}
+      />
+    ))}
+    <Text size="small">
+      Recomputed by the app from the simulation's metrics. Once you confirm the event, it takes this verdict; a
+      failure opens a Defect for the requirement in this scenario (see the project page's Controller versions).
+    </Text>
+  </Stack>
+);
+
+/** A Defect opened from a simulated drive: requirement × scenario × controller. */
+const SimDefectView = ({ data }) => {
+  const p = data.prop;
+  return (
+    <Stack space="space.100">
+      <Heading size="small">{`${p.reqId} fails in ${p.scenarioId}`}</Heading>
+      <Text>{`Opened for ${p.controller} ${p.openedVersion}. It resolves itself when a newer version passes the same requirement in this scenario.`}</Text>
+      <Inline space="space.100" shouldWrap>
+        <Link href={`/browse/${p.epicKey}`}>{`Simulated drive ${p.epicKey}`}</Link>
+        {p.reqIssue && <Link href={`/browse/${p.reqIssue}`}>{`Requirement ${p.reqIssue}`}</Link>}
+      </Inline>
+    </Stack>
+  );
+};
 
 /** Closed-loop simulation results of this event (from the results contract). */
 const SimulationSection = ({ prop, sim }) => {
@@ -663,6 +736,7 @@ const App = () => {
   if (data.kind === 'drive') return <DriveView data={data} />;
   if (data.kind === 'requirement') return <RequirementView data={data} />;
   if (data.kind === 'defect') return <DefectView data={data} />;
+  if (data.kind === 'sim-defect') return <SimDefectView data={data} />;
   return <EventView data={data} reload={load} />;
 };
 

@@ -13,20 +13,25 @@
 //   up:mp4:<session>:<eventId>:<n>    the clip MP4 in base64 chunks (a KVS value holds at most 240 KiB)
 import { kvs } from '@forge/kvs';
 import samplePack from './data/sample-pack.json';
+import simPacks from './data/sim-drives';
 import * as store from './lib/store';
 
 export const SAMPLE_SESSION = samplePack.session;
 export const MP4_CHUNK_CHARS = 200 * 1024;
 
-const sampleMeta = {
-  session: samplePack.session,
-  source: samplePack.source,
-  drive: samplePack.drive || {},
-  eventIds: samplePack.events.map((e) => e.id),
-  packVersion: samplePack.pack_version || 1,
+// Bundled drives: the real sample drive first, then the simulated drives (sim/bundle_packs.py), so judges
+// can import both without a car, MATLAB or an upload.
+const bundledMeta = (pack) => ({
+  session: pack.session,
+  source: pack.source,
+  drive: pack.drive || {},
+  eventIds: pack.events.map((e) => e.id),
+  packVersion: pack.pack_version || 1,
   origin: 'sample',
   complete: true,
-};
+  ...(pack.sim ? { sim: pack.sim } : {}),
+});
+const BUNDLED = new Map([samplePack, ...simPacks].map((p) => [p.session, { pack: p, meta: bundledMeta(p) }]));
 
 // ---------- uploaded drives: storage ----------
 
@@ -73,10 +78,11 @@ export async function deleteUpload(session) {
 
 // ---------- one interface for the import ----------
 
-/** Every drive that can be imported: the sample first, then complete uploads (newest last). */
+/** Every drive that can be imported: the bundled ones first, then uploads (newest last). */
 export async function listDrives() {
-  const out = [sampleMeta];
+  const out = [...BUNDLED.values()].map((b) => b.meta);
   for (const session of await getUploadIndex()) {
+    if (BUNDLED.has(session)) continue; // the same drive, uploaded before it was bundled
     const meta = await getUploadMeta(session);
     if (meta) out.push(meta);
   }
@@ -84,13 +90,13 @@ export async function listDrives() {
 }
 
 export async function getDriveMeta(session) {
-  if (session === SAMPLE_SESSION) return sampleMeta;
+  if (BUNDLED.has(session)) return BUNDLED.get(session).meta;
   return getUploadMeta(session);
 }
 
 /** The full event at `index`, with frame data URIs and the clip (webp data URI + mp4 base64), as in a pack. */
 export async function getEvent(session, index) {
-  if (session === SAMPLE_SESSION) return samplePack.events[index] || null;
+  if (BUNDLED.has(session)) return BUNDLED.get(session).pack.events[index] || null;
   const meta = await getUploadMeta(session);
   const id = meta?.eventIds?.[index];
   if (!id) return null;

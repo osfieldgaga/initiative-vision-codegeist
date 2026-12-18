@@ -28,8 +28,16 @@ The app ships with a real drive: 7.7 minutes recorded on a Raspberry Pi in a 201
 4. **Drive closes itself** when every event is resolved, and reopens if one isn't any more.
 5. **Publish report** to Confluence: summary, how often the agent agreed with the human labels (precision,
    recall, exact label), every disagreement with the reviewer's note, requirements, Defects and events.
-6. **Drive analyst tools.** The actions of the Rovo agent "Drive analyst", runnable without Rovo, showing
-   the JSON the agent receives.
+6. **Simulated drives.** Six more drives ship with the app: three stop-sign scenarios (25, 35 and 45 mph)
+   driven by two versions of a stop-line controller in MATLAB, rendered in Unreal with a twin of the car's
+   camera and run through the same pipeline. Import them like the sample drive. The **Controller versions**
+   section then shows a scenario × version matrix with two separate verdicts: the controller's (recomputed
+   from the simulation's metrics against REQ-STOP-01) and perception's (the scenario's ground truth against
+   your reviewed events). A failing requirement opens a Defect per scenario that closes itself when a newer
+   version passes. Each simulated event's panel shows the scenario's ground truth next to the agent's event.
+7. **Drive analyst tools.** The actions of the Rovo agent "Drive analyst", runnable without Rovo, showing
+   the JSON the agent receives. The same tools are exposed to MCP clients through `rovo:mcp` (Preview; a site
+   admin turns them on under Connected apps), at `https://mcp.atlassian.com/forge/<appId>`.
 
 Live features call Nemotron on Nebius Token Factory through Forge egress, capped at 50 calls a day per
 installation: re-checking frames with Nemotron VL, and re-running the whole agent review on an event as a
@@ -41,13 +49,13 @@ background job.
 | --- | --- |
 | `app/` | The Forge app (Node 24 runtime, UI Kit). `manifest.yml` lists every module. |
 | `app/src/resolvers/` | Backend functions the UI calls by name. |
-| `app/src/import.js`, `lifecycle.js`, `requirements.js`, `sim.js`, `report.js` | Import, event and drive lifecycle, traceability, simulation results and Defects, Confluence report. |
+| `app/src/import.js`, `lifecycle.js`, `requirements.js`, `sim.js`, `simVersions.js`, `report.js` | Import, event and drive lifecycle, traceability, simulation results and Defects, the controller-version report of simulated drives, Confluence report. |
 | `app/src/agent/` | The Nemotron review loop and the code validator, ported from the Python agent. |
 | `app/src/rovo/` | The Rovo agent's actions. |
 | `app/src/webtrigger.js` | Token-protected upload endpoint: stages drives and simulation runs, never writes to Jira. |
 | `app/src/frontend/` | The issue panel and the project page. |
-| `app/src/data/` | The bundled sample drive, its agent data and the fixture simulation runs. |
-| `app/test/` | Parity tests of the JS agent against the recorded Python agent. |
+| `app/src/data/` | The bundled sample drive, its agent data, the simulated drives (`sim/`, from `sim/bundle_packs.py`) and the fixture simulation runs. |
+| `app/test/` | Parity tests of the JS agent against the recorded Python agent, and tests of the controller-version report. |
 | `pipeline/` | Python scripts that turn a recorded drive into what the app reads, and upload it. |
 | `sim/` | Simulated drives: MATLAB scenarios × controller versions, rendered in Unreal with a twin of the car's camera, then the same pipeline; one Jira epic per scenario and version. See [sim/README.md](sim/README.md). |
 | `docs/` | The simulation-results contract, a code guide (`how-it-works.html`) and the workflow diagram source. |

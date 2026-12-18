@@ -88,6 +88,19 @@ modules:
         - drive-summary
         - look-at-frames
         - review-candidate
+  # The same tools as the Rovo agent, for any MCP client (Preview): https://mcp.atlassian.com/forge/<appId>.
+  # A site admin turns them on under admin.atlassian.com → Apps → Sites → <site> → Connected apps.
+  rovo:mcp:
+    - key: drive-analyst-mcp
+      name: Initiative Vision drives
+      tools:
+        - search-events
+        - get-window
+        - event-evidence
+        - requirement-status
+        - drive-summary
+        - look-at-frames
+        - review-candidate
   action:
     - key: search-events
       name: Search drive events

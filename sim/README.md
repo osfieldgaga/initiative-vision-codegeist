@@ -105,6 +105,27 @@ S01 with controller 1.1.0 (session `20261116T023254Z-simS01v110`, 190 frames):
 Earlier renders documented what the camera twin needed. At 640 px the sign was never read, so the event came
 out as "other stop". With a level mount, no lane was ever valid.
 
+## All six runs (2026-12-17)
+
+Every scenario × controller version, rendered, run through the pipeline (with the Nemotron agent) and bundled
+with the app (`python3 -I sim/bundle_packs.py`). Verdicts as the app computes them against REQ-STOP-01:
+
+| run | lowest speed | stop gap | peak decel | controller | pipeline (rules → agent) | perception vs truth |
+| --- | --- | --- | --- | --- | --- | --- |
+| S01 · 1.0.0 | 0.00 mph | 1.49 m before | 3.19 m/s² | **fail** (too harsh) | stop sign, full stop → *unverified* (agent ran out of calls) | seen |
+| S01 · 1.1.0 | 0.00 mph | 1.49 m before | 1.42 m/s² | pass | stop sign, full stop → confirmed | seen |
+| S02 · 1.0.0 | 9.95 mph | 12.3 m past | 4.00 m/s² | **fail** | stop sign, full stop → confirmed | seen |
+| S02 · 1.1.0 | 0.00 mph | 1.48 m before | 2.49 m/s² | pass | stop sign, full stop → confirmed | seen |
+| S03 · 1.0.0 | 32.5 mph | 35.8 m past | 4.00 m/s² | **fail** | "other stop", no sign read → corrected | **missed** |
+| S03 · 1.1.0 | 16.1 mph | 18.5 m past | 3.00 m/s² | **fail** | stop sign, full stop → confirmed | seen |
+
+"Lowest speed" is measured at the stop line; a car that stops later, past the line, still reads as a full
+stop to the camera pipeline (S03 · 1.1.0). That's why the controller verdict comes from the simulation's
+metrics and the perception verdict from the scenario's truth, and the two are shown separately. At 45 mph
+with 1.0.0 the sign was passed too fast for the sign reader: a perception miss the truth check catches.
+
+Agent cost: 2–9 Nemotron calls per event, $0.003–0.013.
+
 ## Limits
 
 - The vehicle model is longitudinal only (a point mass with brake lag). It doesn't steer.
