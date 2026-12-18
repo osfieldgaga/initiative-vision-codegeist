@@ -13,8 +13,11 @@ import { compare, requirementsFor, thresholdText } from './requirements.js';
 
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
 export function compareVersions(a, b) {
-  const pa = SEMVER.exec(a).slice(1).map(Number);
-  const pb = SEMVER.exec(b).slice(1).map(Number);
+  const ma = SEMVER.exec(a || '');
+  const mb = SEMVER.exec(b || '');
+  if (!ma || !mb) return String(a || '').localeCompare(String(b || '')); // never throw on a malformed version
+  const pa = ma.slice(1).map(Number);
+  const pb = mb.slice(1).map(Number);
   for (let i = 0; i < 3; i += 1) if (pa[i] !== pb[i]) return pa[i] - pb[i];
   return 0;
 }
@@ -130,7 +133,12 @@ export function defectAction(verdictsByVersion, known) {
   const open = known?.status === 'open' ? known : null;
   const newer = open && compareVersions(latest.version, open.lastVersion || open.openedVersion) > 0;
   if (latest.status === 'fail') {
-    if (!open) return { action: 'open', version: latest.version };
+    if (!open) {
+      // A resolved Defect reopens as a new one only for a version newer than the one that resolved it.
+      const judged = known?.status === 'resolved' ? (known.lastVersion || known.resolvedVersion || known.openedVersion) : null;
+      if (judged && compareVersions(latest.version, judged) <= 0) return { action: 'none' };
+      return { action: 'open', version: latest.version };
+    }
     return newer ? { action: 'still_failing', version: latest.version } : { action: 'none' };
   }
   if (latest.status === 'pass' && newer) return { action: 'resolve', version: latest.version };

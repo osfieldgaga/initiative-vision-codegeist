@@ -36,6 +36,14 @@ test('controller verdict: REQ-STOP-01 from the metrics', () => {
   assert.equal(missing.status, 'unknown');
 });
 
+test('versions: a malformed version sorts instead of throwing', () => {
+  const m = versionMatrix([
+    { session: 'a', epicKey: 'A', sim: sim('1.0.0', 'S01', S01v100), events: [] },
+    { session: 'b', epicKey: 'B', sim: { ...sim('1.0.0', 'S01', S01v110), controller: { name: 'Stop-line controller', version: 'v2' } }, events: [] },
+  ]);
+  assert.equal(m.controllers[0].versions.length, 2);
+});
+
 test('controller verdict: nothing for a truth type no simulation requirement tests', () => {
   assert.deepEqual(controllerVerdicts({ ...sim('1.0.0', 'X', {}), truth: [{ type: 'turn', t_start: 0, t_end: 1 }] }), []);
 });
@@ -99,4 +107,9 @@ test('defects: open on the latest failure, comment on a newer failure, resolve o
   assert.deepEqual(defectAction([fail100, fail110], { ...open, lastVersion: '1.1.0' }), { action: 'none' });
   assert.deepEqual(defectAction([fail100, fail110], { status: 'resolved', openedVersion: '1.0.0' }), { action: 'open', version: '1.1.0' });
   assert.deepEqual(defectAction([], null), { action: 'none' });
+  // Resolved by 1.1.0; the same 1.1.0 re-imported and failing must not open a duplicate, a newer one may.
+  const resolved = { status: 'resolved', openedVersion: '1.0.0', resolvedVersion: '1.1.0', lastVersion: '1.1.0' };
+  assert.deepEqual(defectAction([fail100, fail110], resolved), { action: 'none' });
+  assert.deepEqual(defectAction([fail100], resolved), { action: 'none' });
+  assert.deepEqual(defectAction([fail100, pass110, { version: '1.2.0', status: 'fail' }], resolved), { action: 'open', version: '1.2.0' });
 });
