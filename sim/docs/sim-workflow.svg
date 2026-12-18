@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 1065" width="1020" height="1065" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+    <style>
+      .t { font-size: 14px; font-weight: bold; fill: #222; text-anchor: middle; }
+      .s { font-size: 11.5px; fill: #555; text-anchor: middle; }
+      .m { font-size: 11.5px; fill: #333; font-family: DejaVu Sans Mono, Menlo, monospace; }
+      .lane { font-size: 13px; font-weight: bold; letter-spacing: 0.6px; }
+      .note { font-size: 12px; fill: #444; text-anchor: middle; font-style: italic; }
+      .box { fill: #fff; stroke-width: 1.8; }
+      .plan { stroke-dasharray: 6 4; fill: #fcfcfc; }
+      .ln { fill: none; stroke: #444; stroke-width: 1.6; marker-end: url(#a); }
+      .lnp { fill: none; stroke: #444; stroke-width: 1.6; stroke-dasharray: 6 4; marker-end: url(#a); }
+    </style>
+  </defs>
+  <rect width="1020" height="1065" fill="#fff"/>
+  <text x="490" y="40" font-size="20" font-weight="bold" fill="#222" text-anchor="middle">How a controller version gets tested in simulation</text>
+
+  <!-- ===== Lane A: sim computer ===== -->
+  <rect x="20" y="70" width="940" height="330" rx="8" fill="#fbe9ea"/>
+  <text x="40" y="95" class="lane" fill="#b53a44">SIM COMPUTER · MATLAB + Unreal (the fast machine)</text>
+
+  <rect x="40" y="110" width="280" height="85" rx="8" class="box" stroke="#b53a44"/>
+  <text x="180" y="138" class="t">scenarios/S01 … Sn.json</text>
+  <text x="180" y="158" class="s">road, start pose, speed, stop line, sign</text>
+  <text x="180" y="175" class="s">= also the ground truth</text>
+
+  <rect x="350" y="110" width="280" height="85" rx="8" class="box plan" stroke="#b53a44"/>
+  <text x="490" y="138" class="t">controllers/stopline-1.1.0.json</text>
+  <text x="490" y="158" class="s">name, version, entry: which .m to run</text>
+  <text x="490" y="175" class="s">no parameters (a reference only)</text>
+
+  <rect x="660" y="110" width="280" height="85" rx="8" class="box plan" stroke="#b53a44"/>
+  <text x="800" y="138" class="t">stopline_v1_1_0.m (yours)</text>
+  <text x="800" y="158" class="s">the controller, parameters baked in</text>
+  <text x="800" y="175" class="s">on the sim computer's MATLAB path</text>
+  <path d="M630,152 H657" class="ln"/>
+
+  <path d="M180,195 V222" class="ln"/>
+  <path d="M490,195 V222" class="ln"/>
+  <path d="M800,195 V222" class="ln"/>
+
+  <rect x="40" y="225" width="900" height="50" rx="8" class="box plan" stroke="#b53a44"/>
+  <text x="490" y="246" class="t">run_suite('sim/controllers/stopline-1.1.0.json')  →  every scenario, one by one</text>
+  <text x="490" y="264" class="s">run_scenario(scenario, controller) works today for one scenario; the suite loop is planned</text>
+
+  <path d="M180,275 V307" class="ln"/>
+
+  <rect x="40" y="310" width="280" height="70" rx="8" class="box" stroke="#b53a44"/>
+  <text x="180" y="335" class="t">1 · Closed loop</text>
+  <text x="180" y="354" class="s">the controller drives the car model</text>
+  <text x="180" y="370" class="s">20 Hz → trajectory + metrics</text>
+
+  <rect x="350" y="310" width="280" height="70" rx="8" class="box" stroke="#b53a44"/>
+  <text x="490" y="335" class="t">2 · Render in Unreal</text>
+  <text x="490" y="354" class="s">a twin of the Pi camera</text>
+  <text x="490" y="370" class="s">same lens, mount, 1080 px, 10 fps</text>
+
+  <rect x="660" y="310" width="280" height="70" rx="8" class="box" stroke="#b53a44"/>
+  <text x="800" y="335" class="t">3 · Record like the Pi</text>
+  <text x="800" y="354" class="s">frames/ frames.csv decoded.csv</text>
+  <text x="800" y="370" class="s">session.json: simulated, truth, metrics</text>
+  <path d="M320,345 H347" class="ln"/>
+  <path d="M630,345 H657" class="ln"/>
+
+  <!-- hand-off -->
+  <path d="M800,380 V415 H140 V487" class="lnp"/>
+  <text x="470" y="438" class="note">hand-off (planned): copy sim/out/sessions/&lt;session&gt;/ to the laptop</text>
+
+  <!-- ===== Lane B: laptop ===== -->
+  <rect x="20" y="450" width="940" height="160" rx="8" fill="#e8f1fb"/>
+  <text x="40" y="475" class="lane" fill="#2f6db5">LAPTOP · the same pipeline as a drive from the Pi</text>
+
+  <rect x="40" y="490" width="200" height="70" rx="8" class="box" stroke="#2f6db5"/>
+  <text x="140" y="515" class="t">Vision</text>
+  <text x="140" y="534" class="s">lanes + stop signs</text>
+  <text x="140" y="550" class="s">OpenCV, 3 fps</text>
+
+  <rect x="273" y="490" width="200" height="70" rx="8" class="box" stroke="#2f6db5"/>
+  <text x="373" y="515" class="t">Fuse + rules</text>
+  <text x="373" y="534" class="s">frames + CAN timeline</text>
+  <text x="373" y="550" class="s">→ candidate events</text>
+
+  <rect x="507" y="490" width="200" height="70" rx="8" class="box" stroke="#7b3fb5"/>
+  <text x="607" y="515" class="t">Nemotron agent</text>
+  <text x="607" y="534" class="s">reviews each candidate</text>
+  <text x="607" y="550" class="s">+ code validator</text>
+
+  <rect x="740" y="490" width="200" height="70" rx="8" class="box" stroke="#2f6db5"/>
+  <text x="840" y="515" class="t">Truth check + upload</text>
+  <text x="840" y="534" class="s">agent vs the scenario's truth</text>
+  <text x="840" y="550" class="s">pack → Forge web trigger</text>
+  <path d="M240,525 H270" class="ln"/>
+  <path d="M473,525 H504" class="ln"/>
+  <path d="M707,525 H737" class="ln"/>
+  <text x="40" y="592" class="m">run_pipeline.py &lt;session&gt; --agent  ·  export_pack.py  ·  upload_drive.py</text>
+
+  <path d="M840,560 V635 H180 V697" class="ln"/>
+  <text x="510" y="652" class="note">candidate events + evidence → Import</text>
+
+  <!-- ===== Lane C: Jira ===== -->
+  <rect x="20" y="660" width="940" height="150" rx="8" fill="#e6f6ee"/>
+  <text x="40" y="685" class="lane" fill="#1f8a55">JIRA · Initiative Vision app</text>
+
+  <rect x="40" y="700" width="280" height="80" rx="8" class="box" stroke="#1f8a55"/>
+  <text x="180" y="726" class="t">Import</text>
+  <text x="180" y="746" class="s">one epic per scenario × version</text>
+  <text x="180" y="763" class="s">labels: iv-sim, controller, scenario</text>
+
+  <rect x="350" y="700" width="280" height="80" rx="8" class="box" stroke="#1f8a55"/>
+  <text x="490" y="726" class="t">Event issues</text>
+  <text x="490" y="746" class="s">frames, CAN, the agent's reasoning</text>
+  <text x="490" y="763" class="s">scenario truth beside it (planned)</text>
+
+  <rect x="660" y="700" width="280" height="80" rx="8" class="box" stroke="#d9730d"/>
+  <text x="800" y="726" class="t">You review</text>
+  <text x="800" y="746" class="s">Confirm · Correct · Reject</text>
+  <text x="800" y="763" class="s">your answer is the label</text>
+  <path d="M320,740 H347" class="ln"/>
+  <path d="M630,740 H657" class="ln"/>
+
+  <path d="M800,780 V830 H255 V892" class="ln"/>
+  <text x="520" y="847" class="note">confirmed, corrected and rejected events</text>
+
+  <!-- ===== Lane D: engineers ===== -->
+  <rect x="20" y="855" width="940" height="150" rx="8" fill="#fff1e3"/>
+  <text x="40" y="880" class="lane" fill="#d9730d">CONTROLS ENGINEERS</text>
+
+  <rect x="40" y="895" width="430" height="80" rx="8" class="box plan" stroke="#d9730d"/>
+  <text x="255" y="921" class="t">Version report · stopline 1.1.0</text>
+  <text x="255" y="941" class="s">every scenario × REQ-STOP-01: pass / fail, by how much</text>
+  <text x="255" y="958" class="s">a controller failure, or a perception failure?</text>
+
+  <rect x="510" y="895" width="430" height="80" rx="8" class="box plan" stroke="#d9730d"/>
+  <text x="725" y="921" class="t">Engineers change the controller</text>
+  <text x="725" y="941" class="s">stopline_v1_2_0.m + controllers/stopline-1.2.0.json</text>
+  <text x="725" y="958" class="s">then run the same suite again</text>
+  <path d="M470,935 H507" class="ln"/>
+
+  <!-- feedback loop -->
+  <path d="M940,935 H988 V152 H943" class="lnp"/>
+  <text x="1004" y="545" class="note" transform="rotate(-90 1004 545)">next controller version → same scenarios</text>
+
+  <!-- legend -->
+  <rect x="40" y="1025" width="34" height="18" rx="4" fill="#fff" stroke="#666" stroke-width="1.6"/>
+  <text x="82" y="1039" font-size="12" fill="#444">works today</text>
+  <rect x="190" y="1025" width="34" height="18" rx="4" fill="#fcfcfc" stroke="#666" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <text x="232" y="1039" font-size="12" fill="#444">planned</text>
+  <text x="940" y="1039" font-size="12" fill="#777" text-anchor="end">lane = where it runs · purple = Nemotron on Nebius · orange = a person</text>
+</svg>

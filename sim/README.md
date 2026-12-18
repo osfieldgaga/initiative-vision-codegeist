@@ -8,6 +8,9 @@ corrects or rejects each event, as for a real drive. The scenario's ground truth
 events, so you can tell a controller failure (the car didn't stop) from a perception failure (the pipeline
 didn't see the sign).
 
+**New here?** [HOW-IT-WORKS.md](HOW-IT-WORKS.md) walks through it with a diagram, including how a faster
+simulation computer and your own controller `.m` files plug in.
+
 ```
 scenarios/*.json + controllers/<name>-<version>.json
    │  matlab/run_scenario.m: closed loop (controller + vehicle model), Unreal render, session writer
