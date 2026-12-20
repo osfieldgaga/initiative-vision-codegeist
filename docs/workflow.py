@@ -173,7 +173,7 @@ for i, (lab, c) in enumerate([("yes / pass / confirm", GREEN), ("no / fail / rej
 ax.text(0.7, 23.9, "Only human-resolved events\n(confirmed / corrected)\nenter simulation.", fontsize=8.2,
         style="italic", color="#444", va="top")
 
-fig.suptitle("Initiative Vision × Codegeist — drive-event workflow (status 2026-12-18)",
+fig.suptitle("Initiative Vision × Codegeist — drive-event workflow (status 2026-12-19)",
              fontsize=15, weight="bold", y=0.995)
 plt.tight_layout(rect=(0, 0, 1, 0.985))
 fig.savefig(OUT, dpi=130, facecolor="white")

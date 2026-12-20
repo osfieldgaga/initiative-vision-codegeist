@@ -383,6 +383,19 @@ const App = () => {
 
       {error && <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage>}
 
+      {/* First visit: nothing imported yet. A short path through the app, so a new user (or a judge) knows
+          where to start. It disappears as soon as any drive has been imported into this project. */}
+      {drives && !drives.some((d) => d.epicKey) && (
+        <SectionMessage appearance="information" title="Start here">
+          <Stack space="space.050">
+            <Text>{`1. ${reqs?.missing > 0 ? 'Click "Create requirement issues" under Requirements.' : 'Requirement issues are ready.'}`}</Text>
+            <Text>2. Import the sample drive below. It takes about two minutes and creates one issue per event.</Text>
+            <Text>3. Open an event, look at its evidence, then Confirm, Correct or Reject it.</Text>
+            <Text>4. Import the simulated drives, 1.0.0 before 1.1.0, and watch Controller versions open and close Defects.</Text>
+          </Stack>
+        </SectionMessage>
+      )}
+
       {drives && (
         <Stack space="space.150">
           <Heading size="medium">Drives</Heading>

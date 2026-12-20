@@ -154,7 +154,7 @@ flowchart LR
   <section>
     <div class="eyebrow">3 · Folder map</div>
     <h2>Every file, in one line</h2>
-    <p>Line counts show how big each piece is. The app is about 3,700 lines in total.</p>
+    <p>Line counts show how big each piece is. The app is about 5,200 lines in total.</p>
     <div class="tree">
       <table>
         <tr class="dir"><td>pipeline/</td><td>Python, run by you</td><td class="lines"></td></tr>
@@ -164,20 +164,25 @@ flowchart LR
         <tr><td>export_agent_data.py</td><td>Exports what the in-app agent needs, reading the prompt and tools from the Python agent.</td><td class="lines"></td></tr>
         <tr><td>make_validator_cases.py</td><td>Records the Python validator's answers on 1,351 cases for the parity test.</td><td class="lines"></td></tr>
 
+        <tr class="dir"><td>sim/</td><td>MATLAB simulation, run by you (see <code>sim/README.md</code>)</td><td class="lines"></td></tr>
+        <tr><td>matlab/ · scenarios/ · controllers/</td><td>Three stop-sign scenarios (25/35/45 mph) driven by two stop-line controller versions, rendered through a twin of the car's camera.</td><td class="lines"></td></tr>
+        <tr><td>run_pipeline.py · bundle_packs.py</td><td>Send each simulated drive through the same vision + agent pipeline, then bundle the six drives into the app.</td><td class="lines"></td></tr>
+
         <tr class="dir"><td>app/manifest.yml</td><td>The app's "table of contents" for Atlassian: which screens, functions, permissions and outside hosts it uses.</td><td class="lines"></td></tr>
 
         <tr class="dir"><td>app/src/</td><td>Backend: Node functions on Forge</td><td class="lines"></td></tr>
-        <tr><td>index.js</td><td>Front door. Exports the functions the manifest names.</td><td class="lines">3</td></tr>
-        <tr><td>resolvers/index.js</td><td>Every button in the UI calls one of these by name: <code>getPanel</code>, <code>review</code>, <code>importEvent</code>, <code>publishReport</code>…</td><td class="lines"></td></tr>
-        <tr><td>drives.js</td><td>One interface over "the bundled sample drive" and "drives you uploaded".</td><td class="lines">106</td></tr>
-        <tr><td>import.js</td><td>Creates the epic and one issue per event, stores the evidence, attaches frames and the clip.</td><td class="lines">229</td></tr>
+        <tr><td>index.js</td><td>Front door. Exports the functions the manifest names.</td><td class="lines">4</td></tr>
+        <tr><td>resolvers/index.js</td><td>Every button in the UI calls one of these by name: <code>getPanel</code>, <code>review</code>, <code>importEvent</code>, <code>publishReport</code>…</td><td class="lines">285</td></tr>
+        <tr><td>drives.js</td><td>One interface over "the bundled sample drive" and "drives you uploaded", plus the six bundled simulated drives.</td><td class="lines">112</td></tr>
+        <tr><td>import.js</td><td>Creates the epic and one issue per event, stores the evidence, attaches frames and the clip.</td><td class="lines">278</td></tr>
         <tr><td>lifecycle.js</td><td>Decides when an event is done and closes or reopens the drive epic.</td><td class="lines">100</td></tr>
         <tr><td>requirements.js</td><td>Creates REQ-STOP-01 / REQ-TURN-01 issues and links events to them.</td><td class="lines">199</td></tr>
         <tr><td>sim.js</td><td>Takes a simulation run, recomputes pass/fail, opens or resolves Defects, comments.</td><td class="lines">317</td></tr>
+        <tr><td>simVersions.js</td><td>The "Controller versions" report and its Defects: one per requirement × scenario × controller, opened, commented or resolved as versions are imported.</td><td class="lines">180</td></tr>
         <tr><td>report.js</td><td>Builds and publishes the Confluence drive report.</td><td class="lines">221</td></tr>
-        <tr><td>webtrigger.js</td><td>The HTTPS endpoint the uploader talks to. Checks the token, only stores data, never touches Jira.</td><td class="lines">174</td></tr>
-        <tr><td>rovo/index.js</td><td>The six tools the Rovo "Drive analyst" agent can call.</td><td class="lines">256</td></tr>
-        <tr><td>nemotron/index.js</td><td>The only code that calls Nebius. Reads the key at runtime, enforces 50 calls a day.</td><td class="lines"></td></tr>
+        <tr><td>webtrigger.js</td><td>The HTTPS endpoint the uploader talks to. Checks the token, only stores data, never touches Jira.</td><td class="lines">208</td></tr>
+        <tr><td>rovo/index.js</td><td>The seven tools of the Rovo "Drive analyst" agent, also served to MCP clients through <code>rovo:mcp</code>.</td><td class="lines">307</td></tr>
+        <tr><td>nemotron/index.js</td><td>The only code that calls Nebius. Reads the key at runtime, enforces 50 calls a day.</td><td class="lines">92</td></tr>
 
         <tr class="dir"><td>app/src/agent/</td><td>The Nemotron review agent, ported from the Python agent word for word</td><td class="lines"></td></tr>
         <tr><td>validate.js</td><td>The code validator: every claim must match the data; stop, blinker and steering details are recomputed from CAN.</td><td class="lines"></td></tr>
@@ -191,17 +196,19 @@ flowchart LR
         <tr><td>vocab.js</td><td>The event types (stop_sign, turn…) and how to title them.</td><td class="lines">35</td></tr>
         <tr><td>requirements.js</td><td>The requirement catalogue and its thresholds, e.g. "lowest speed ≤ 0.5 mph".</td><td class="lines">148</td></tr>
         <tr><td>simContract.js</td><td>Validates a simulation run against the contract and grades it.</td><td class="lines">110</td></tr>
+        <tr><td>simVersions.js</td><td>Pure logic behind the controller report: the controller verdict from the metrics, the perception check against the scenario's truth, version ordering. Unit-tested.</td><td class="lines">146</td></tr>
 
         <tr class="dir"><td>app/src/frontend/</td><td>What you see: React with Atlassian UI Kit</td><td class="lines"></td></tr>
-        <tr><td>panel.jsx</td><td>The "Drive evidence" panel on every issue (event, drive, requirement or Defect view).</td><td class="lines">602</td></tr>
-        <tr><td>project.jsx</td><td>The "Initiative Vision" project page: drives, requirements, sim results, tools, review queue.</td><td class="lines">445</td></tr>
+        <tr><td>panel.jsx</td><td>The "Drive evidence" panel on every issue (event, drive, requirement or Defect view), with the scenario truth on simulated events.</td><td class="lines">745</td></tr>
+        <tr><td>project.jsx</td><td>The "Initiative Vision" project page: drives, requirements, sim results, controller versions, tools, review queue.</td><td class="lines">548</td></tr>
 
         <tr class="dir"><td>app/src/data/</td><td>Bundled data</td><td class="lines"></td></tr>
         <tr><td>sample-pack.json</td><td>The Oct 22 drive (privacy copy), about 14 MB. Judges get it without a car.</td><td class="lines"></td></tr>
         <tr><td>sample-sim-runs.json</td><td>Two fixture runs on c23 (controller 1.0.0 and 1.1.0).</td><td class="lines"></td></tr>
+        <tr><td>sim-drives.js · sim/</td><td>The six simulated drives (S01–S03 × controller 1.0.0 and 1.1.0), generated by <code>sim/bundle_packs.py</code>.</td><td class="lines"></td></tr>
         <tr><td>sample-agent.json</td><td>What the in-app agent reads: prompt and tools from the Python agent, the full timeline, CAN change points.</td><td class="lines"></td></tr>
 
-        <tr class="dir"><td>app/test/</td><td>Parity tests: the JS agent must match the recorded Python agent (<code>npm test</code>)</td><td class="lines"></td></tr>
+        <tr class="dir"><td>app/test/</td><td>Parity tests (the JS agent must match the recorded Python agent) and controller-report tests (<code>npm test</code>)</td><td class="lines"></td></tr>
 
         <tr class="dir"><td>docs/</td><td>Contracts and diagrams</td><td class="lines"></td></tr>
         <tr><td>sim-results-contract.md</td><td>The JSON format MATLAB (or anything else) must send.</td><td class="lines"></td></tr>
@@ -307,7 +314,7 @@ stateDiagram-v2
 
   <section>
     <div class="eyebrow">8 · The other flows, briefly</div>
-    <h2>Import, upload, simulation, report, Rovo</h2>
+    <h2>Import, upload, simulation, controller versions, report, Rovo</h2>
     <div class="split">
       <div class="half">
         <h3>Import a drive</h3>
@@ -328,14 +335,22 @@ stateDiagram-v2
           <code>lib/requirements.js</code>. A failure opens a Defect, and a later passing version resolves it.</p>
       </div>
       <div class="half">
+        <h3>Controller versions</h3>
+        <p>A simulated drive is one scenario driven by one controller version, imported and reviewed like a real
+          drive. <code>simVersions.js</code> answers two questions per drive and keeps them apart: did the controller
+          meet the requirement (from the drive's metrics), and did the camera pipeline see what the scenario put
+          there (its ground truth against the reviewed events). A failing requirement opens one Defect per scenario,
+          a newer failing version only comments on it, and a passing one resolves it.</p>
+      </div>
+      <div class="half">
         <h3>Confluence report</h3>
         <p><code>report.js</code> reads every event of the drive, works out how often the agent agreed with you, and
           creates or updates one page in the space you pick, as you. The link is saved and commented on the epic.</p>
       </div>
       <div class="half">
         <h3>Rovo agent tools</h3>
-        <p>The manifest declares the agent and six actions. Each action is a function in
-          <code>rovo/index.js</code> that returns JSON. The "Drive analyst tools" card calls the same functions
+        <p>The manifest declares the agent and seven actions, and <code>rovo:mcp</code> serves the same tools to
+          any MCP client. Each action is a function in <code>rovo/index.js</code> that returns JSON. The "Drive analyst tools" card calls the same functions
           through <code>runAgentTool</code>, so you can test them without Rovo.</p>
       </div>
       <div class="half">
@@ -375,7 +390,7 @@ stateDiagram-v2
       <li><span><code>app/src/lifecycle.js</code>: the rules for done, in 100 lines.</span></li>
       <li><span><code>app/src/import.js</code>: how a pack becomes issues.</span></li>
       <li><span><code>app/src/frontend/panel.jsx</code>: how the evidence is drawn.</span></li>
-      <li><span>Then <code>sim.js</code>, <code>report.js</code> and <code>rovo/index.js</code> as you need them.</span></li>
+      <li><span>Then <code>sim.js</code>, <code>simVersions.js</code>, <code>report.js</code> and <code>rovo/index.js</code> as you need them.</span></li>
     </ol>
     <p class="note">Try it while reading: open SCRUM-28, look at the panel, then find the code that drew each part in
       <code>panel.jsx</code>. Search the file for the text you see on screen, such as "Re-check live".</p>

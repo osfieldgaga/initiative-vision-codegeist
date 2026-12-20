@@ -457,7 +457,9 @@ const ScenarioTruth = ({ truth }) => (
     <Stack space="space.050">
       {truth.truth.map((t, i) => (
         <Inline key={i} space="space.100" alignBlock="center" shouldWrap>
-          <Text>{`Scenario ground truth: ${eventTitle({ type: t.type, detail: t.detail, side: t.side, t_start: t.t_start })} (${t.t_start.toFixed(1)}–${t.t_end.toFixed(1)} s)`}</Text>
+          {/* The truth spans the whole scenario window (e.g. 1.8–16.6 s), so we show the window only, not a single
+              start time that would look like it disagrees with the event's own time. */}
+          <Text>{`Scenario ground truth: ${eventTitle({ type: t.type, detail: t.detail, side: t.side, t_start: 0 }).replace(/ · [\d.]+ s$/, '')}, between ${t.t_start.toFixed(1)} and ${t.t_end.toFixed(1)} s`}</Text>
           <Lozenge appearance={t.matchesThisEvent ? (t.status === 'disputed' ? 'moved' : 'success') : 'default'}>
             {t.matchesThisEvent ? TRUTH_TEXT[t.status] : 'not this event'}
           </Lozenge>

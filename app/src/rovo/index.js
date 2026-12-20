@@ -73,10 +73,12 @@ export async function searchEvents(payload) {
   ].filter(Boolean);
   if (payload?.agentType) errors.push(...[enumFilter('ivAgentType', payload.agentType, Object.keys(EVENT_TYPES))].filter(Boolean));
   if (errors.length) return fail(errors.join('; '));
-  // "type" filters on the human label; events not reviewed yet have none, so also allow the agent's type.
-  if (payload?.type && !payload?.review) {
+  // "type" filters on the human label once there is one; events not reviewed yet (pending) have none, so for
+  // them the agent's type counts. Applied whatever the review filter: "pending stop signs" must find them.
+  if (payload?.type) {
     const i = clauses.findIndex((c) => c.startsWith('ivLabelType'));
-    clauses[i] = `(ivLabelType = "${String(payload.type).toLowerCase()}" OR ivAgentType = "${String(payload.type).toLowerCase()}")`;
+    const t = String(payload.type).toLowerCase();
+    clauses[i] = `(ivLabelType = "${t}" OR (ivLabelType IS EMPTY AND ivAgentType = "${t}"))`;
   }
   for (const [name, op] of [['tFrom', '>='], ['tTo', '<=']]) {
     if (payload?.[name] !== undefined && payload?.[name] !== null && payload?.[name] !== '') {
