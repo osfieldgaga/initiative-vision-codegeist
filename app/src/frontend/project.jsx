@@ -4,6 +4,7 @@ import ForgeReconciler, {
   Strong, Text, Textfield, xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import { compareVersions, controllerVerdicts } from '../lib/simVersions.js';
 
 const REVIEW_APPEARANCE = { pending: 'new', confirmed: 'success', corrected: 'moved', rejected: 'removed' };
 const AGENT_APPEARANCE = { confirmed: 'success', corrected: 'moved', rejected: 'removed', unverified: 'default' };
@@ -13,7 +14,7 @@ const card = xcss({ padding: 'space.200', borderRadius: 'border.radius', backgro
  * One drive (the bundled sample or an upload) with its own import, resume and "Update evidence" actions.
  * Every resolver call carries the drive's session.
  */
-const DriveCard = ({ status, onChanged, onShowQueue, showingQueue }) => {
+const DriveCard = ({ status, onChanged, onShowQueue, showingQueue, step }) => {
   const [progress, setProgress] = useState(null); // { done, total, current }
   const [error, setError] = useState(null);
   const { session } = status;
@@ -69,7 +70,10 @@ const DriveCard = ({ status, onChanged, onShowQueue, showingQueue }) => {
     <Box xcss={card}>
       <Stack space="space.150">
         <Inline space="space.100" alignBlock="center" shouldWrap>
-          <Heading size="small">{isSample ? 'Sample drive' : status.sim ? 'Simulated drive' : 'Uploaded drive'}</Heading>
+          {step && <Lozenge appearance="inprogress" isBold>{`Step ${step}`}</Lozenge>}
+          <Heading size="small">
+            {isSample ? 'Sample drive' : status.sim ? `Controller ${status.sim.controller.version}` : 'Uploaded drive'}
+          </Heading>
           {status.sim
             ? <Lozenge appearance="new">{`simulated · controller ${status.sim.controller.version} · ${status.sim.scenario.id}`}</Lozenge>
             : <Lozenge appearance="success">privacy copy</Lozenge>}
@@ -215,6 +219,73 @@ const AgentTools = () => {
         {result?.ms !== undefined && <Text size="small">{`${result.ms} ms`}</Text>}
       </Stack>
     </Box>
+  );
+};
+
+// ---------- simulated drives, grouped by scenario ----------
+
+/**
+ * Group the simulated drives by scenario (S01, S02, …), each group's drives ordered by controller version, so
+ * the page reads as "scenario → import 1.0.0, then 1.1.0".
+ */
+const scenarioGroups = (drives) => {
+  const byId = new Map();
+  for (const d of drives.filter((x) => x.sim)) {
+    const id = d.sim.scenario.id;
+    if (!byId.has(id)) byId.set(id, { scenario: d.sim.scenario, drives: [] });
+    byId.get(id).drives.push(d);
+  }
+  return [...byId.values()]
+    .sort((a, b) => a.scenario.id.localeCompare(b.scenario.id))
+    .map((g) => ({ ...g, drives: g.drives.sort((a, b) => compareVersions(a.sim.controller.version, b.sim.controller.version)) }));
+};
+
+// Short names for the simulation criteria, for the scenario steps ("peak braking 3.19, needs ≤ 3 m/s²").
+const CRITERION_NAME = { min_speed: 'lowest speed', stop_line: 'stop-line gap', decel: 'peak braking' };
+
+/** "fails REQ-STOP-01 (peak braking 3.19, needs ≤ 3 m/s²)" or "passes REQ-STOP-01", from the drive's metrics. */
+const outcomeText = (sim) => {
+  const verdicts = controllerVerdicts(sim);
+  const failed = verdicts.filter((v) => v.status === 'fail');
+  if (!failed.length) return `passes ${verdicts.map((v) => v.reqId).join(', ')}`;
+  const why = failed.flatMap((v) => v.criteria.filter((c) => c.status === 'fail'))
+    .map((c) => `${CRITERION_NAME[c.id] || c.id} ${Number(c.value).toFixed(2)}, needs ${c.threshold}`);
+  return `fails ${failed.map((v) => v.reqId).join(', ')} (${why.join('; ')})`;
+};
+
+/** What the judge should see in Controller versions once every version of the scenario is imported. */
+const expectedText = (group) => {
+  const status = group.drives.map((d) => (controllerVerdicts(d.sim).some((v) => v.status === 'fail') ? 'fail' : 'pass'));
+  const first = status[0];
+  const last = status[status.length - 1];
+  if (first === 'pass' && last === 'pass') return 'No Defect: every version passes.';
+  if (first === 'fail' && last === 'pass') return 'A Defect opens on the failing version and closes itself when the newer version passes.';
+  if (last === 'fail') return 'A Defect opens and stays open: the newest version still fails.';
+  return 'See the matrix.';
+};
+
+/** One scenario: what it is, the steps in order, and one card per controller version. */
+const ScenarioGroup = ({ group, queueSession, onChanged, onShowQueue }) => {
+  const n = group.drives.length;
+  return (
+    <Stack space="space.100">
+      <Heading size="small">{`Scenario ${group.scenario.id} · ${group.scenario.title}`}</Heading>
+      <SectionMessage appearance="discovery" title="Steps">
+        <Stack space="space.050">
+          {group.drives.map((d, i) => (
+            <Text key={d.session}>
+              {`${i + 1}. Click Import drive on controller ${d.sim.controller.version}${i === 0 && n > 1 ? ' first' : ''}. It ${outcomeText(d.sim)}.${d.epicKey ? ' ✓ Imported.' : ''}`}
+            </Text>
+          ))}
+          <Text>{`${n + 1}. Scroll down to Controller versions and find the ${group.scenario.id} row. ${expectedText(group)}`}</Text>
+          <Text>{`${n + 2}. Optional: click Show review queue, open the event and Confirm it, to turn perception from "awaiting review" to "confirmed".`}</Text>
+        </Stack>
+      </SectionMessage>
+      {group.drives.map((d, i) => (
+        <DriveCard key={d.session} status={d} onChanged={onChanged} step={i + 1}
+          showingQueue={queueSession === d.session} onShowQueue={() => onShowQueue(d.session)} />
+      ))}
+    </Stack>
   );
 };
 
@@ -391,7 +462,7 @@ const App = () => {
             <Text>{`1. ${reqs?.missing > 0 ? 'Click "Create requirement issues" under Requirements.' : 'Requirement issues are ready.'}`}</Text>
             <Text>2. Import the sample drive below. It takes about two minutes and creates one issue per event.</Text>
             <Text>3. Open an event, look at its evidence, then Confirm, Correct or Reject it.</Text>
-            <Text>4. Import the simulated drives, 1.0.0 before 1.1.0, and watch Controller versions open and close Defects.</Text>
+            <Text>4. Under Simulated drives, follow each scenario's steps: import controller 1.0.0, then 1.1.0, then check Controller versions.</Text>
           </Stack>
         </SectionMessage>
       )}
@@ -403,9 +474,25 @@ const App = () => {
             The sample drive ships with the app. Your own drives are uploaded with pipeline/upload_drive.py (privacy
             copies only) and appear here; importing them is up to you.
           </Text>
-          {drives.map((d) => (
+          {drives.filter((d) => !d.sim).map((d) => (
             <DriveCard key={d.session} status={d} onChanged={refresh}
               showingQueue={queueSession === d.session} onShowQueue={() => loadQueue(d.session)} />
+          ))}
+        </Stack>
+      )}
+
+      {/* The bundled simulated drives, one group per scenario, each with its steps in order. */}
+      {drives && drives.some((d) => d.sim) && (
+        <Stack space="space.200">
+          <Heading size="medium">Simulated drives</Heading>
+          <Text size="small">
+            Three stop-sign scenarios, each driven in MATLAB by two versions of a stop-line controller and run through
+            the same pipeline as the real drive. Work through one scenario at a time: import the older version first,
+            then the newer one, then compare them under Controller versions.
+          </Text>
+          {scenarioGroups(drives).map((g) => (
+            <ScenarioGroup key={g.scenario.id} group={g} queueSession={queueSession}
+              onChanged={refresh} onShowQueue={loadQueue} />
           ))}
         </Stack>
       )}
